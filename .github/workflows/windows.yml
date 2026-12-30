@@ -1,0 +1,55 @@
+name: Windows
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: Pasang dan pakai di Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # The backend is private, so this build has no Local workspace.
+      WITHOUT_LOCAL: 1
+      VERSION: 0.0.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS")) { choco install nsis -y --no-progress }
+          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+      - name: Build
+        shell: bash
+        run: |
+          scripts/build windows
+          go build -modfile=dist/without-local.mod -o dist/fake.exe ./internal/fake/server
+      - name: Test
+        shell: bash
+        run: go test -modfile=dist/without-local.mod ./...
+      - name: Pasang dan pakai
+        shell: pwsh
+        run: build/windows/try.ps1 -Setup dist/Jentera-0.0.1-setup.exe -Shots dist/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gambar
+          path: dist/shots
+          retention-days: 7

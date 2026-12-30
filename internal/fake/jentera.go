@@ -16,12 +16,12 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/crypto/ssh"
 )
 
 // Jentera is the server and what it has seen.
 type Jentera struct {
 	*httptest.Server
-	t testing.TB
 
 	mu        sync.Mutex
 	Version   string
@@ -36,11 +36,24 @@ type Jentera struct {
 	Confirmed int
 	// Seen are the headers of the last request to /v1/seen.
 	Seen http.Header
+	// Opened hears of every terminal that this server opens on a computer that connects.
+	Opened func(*Terminal)
+	keys   map[string]ssh.PublicKey
 }
 
 // New starts a server that stops with the test.
 func New(t testing.TB) *Jentera {
-	j := &Jentera{t: t, Version: "0.2.0", tokens: map[string]bool{}, sockets: map[*websocket.Conn]bool{}}
+	j := Start()
+	t.Cleanup(func() {
+		j.Drop()
+		j.Close()
+	})
+	return j
+}
+
+// Start starts a server outside a test.
+func Start() *Jentera {
+	j := &Jentera{Version: "0.2.0", tokens: map[string]bool{}, sockets: map[*websocket.Conn]bool{}, keys: map[string]ssh.PublicKey{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, _ *http.Request) {
 		j.mu.Lock()
@@ -179,11 +192,9 @@ func New(t testing.TB) *Jentera {
 		delete(j.sockets, c)
 		j.mu.Unlock()
 	}))
+	mux.HandleFunc("POST /v1/servers", signedIn(j.register))
+	mux.HandleFunc("GET /v1/agent/connect", j.connect)
 	j.Server = httptest.NewServer(mux)
-	t.Cleanup(func() {
-		j.Drop()
-		j.Close()
-	})
 	return j
 }
 
