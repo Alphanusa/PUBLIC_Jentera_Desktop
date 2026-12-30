@@ -58,7 +58,7 @@
 	{#if taken?.replaceable && taken.name === name.trim()}
 		<Alert tone="info" title="Komputer ini pernah terdaftar?">
 			{taken.name} di {workspace.name} sedang tidak tersambung. Kalau itu komputer yang sama, misalnya sebelum aplikasi dipasang ulang, pakai lagi pendaftarannya.
-			<Button kind="ghost" icon="link" {busy} onclick={() => save(true)}>Ini komputer yang sama</Button>
+			<div><Button kind="ghost" icon="link" {busy} onclick={() => save(true)}>Ini komputer yang sama</Button></div>
 		</Alert>
 	{/if}
 	{#if failure}<Alert tone="danger" title={failure} />{/if}
