@@ -5,6 +5,7 @@
 #   scripts/build linux            dist/linux/jentera (on Linux with GTK 4 and WebKitGTK 6.0)
 #   scripts/build macos              dist/macos/jentera
 #   scripts/build prepare            only what "go build" and "go test" need
+#   scripts/build without-local      only dist/without-local.mod, for go test -modfile
 #
 # VERSION sets the version, for example VERSION=1.0.0. Without it the build is "dev".
 # WITHOUT_LOCAL=1 leaves out the Local workspace, whose code is in a private repository.
@@ -15,11 +16,14 @@ version="${VERSION:-dev}"
 # Windows wants numbers.
 numbers="$(grep -xE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$version" || echo 0.0.0)"
 flags="-s -w -X main.version=$version"
-if [ -n "${WITHOUT_LOCAL:-}" ]; then
+without_local() {
   mkdir -p dist
   cp go.mod dist/without-local.mod
   cp go.sum dist/without-local.sum
   go mod edit -replace=github.com/alphanusa/public_jentera_be=./build/without-local dist/without-local.mod
+}
+if [ -n "${WITHOUT_LOCAL:-}" ]; then
+  without_local
   export GOFLAGS=-modfile=dist/without-local.mod
 fi
 
@@ -41,6 +45,7 @@ prepare() {
 
 case "${1:-}" in
   prepare) prepare ;;
+  without-local) without_local ;;
   windows)
     prepare
     out=dist/windows
@@ -66,7 +71,7 @@ case "${1:-}" in
     CGO_ENABLED=0 GOOS=darwin go build -trimpath -tags purego,production -ldflags "$flags" -o dist/macos/jentera .
     ;;
   *)
-    sed -n '2,10s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,11s/^# \{0,1\}//p' "$0" >&2
     exit 2
     ;;
 esac

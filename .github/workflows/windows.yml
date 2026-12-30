@@ -13,10 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  try:
-    name: Pasang dan pakai di Windows
-    runs-on: windows-latest
-    timeout-minutes: 30
+  # On Linux, as the installer that users get.
+  build:
+    name: Build installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # The backend is private, so this build has no Local workspace.
       WITHOUT_LOCAL: 1
@@ -31,19 +32,32 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: NSIS
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS")) { choco install nsis -y --no-progress }
-          "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
-      - name: Build
-        shell: bash
-        run: |
-          scripts/build windows
-          go build -modfile=dist/without-local.mod -o dist/fake.exe ./internal/fake/server
-      - name: Test
-        shell: bash
-        run: go test -modfile=dist/without-local.mod ./...
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
+      - run: scripts/build windows
+      - run: GOOS=windows go build -modfile=dist/without-local.mod -o dist/fake.exe ./internal/fake/server
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/*.exe
+          retention-days: 1
+
+  try:
+    name: Pasang dan pakai di Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: dist
+      - run: npm --prefix ui ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - name: Pasang dan pakai
         shell: pwsh
         run: build/windows/try.ps1 -Setup dist/Jentera-0.0.1-setup.exe -Shots dist/shots
@@ -53,3 +67,17 @@ jobs:
           name: gambar
           path: dist/shots
           retention-days: 7
+
+  test:
+    name: Tes Go di Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - shell: bash
+        run: scripts/build without-local
+      # The rest needs the built screens.
+      - run: go test -modfile=dist/without-local.mod ./gateway ./secret ./shell ./workspace
