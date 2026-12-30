@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Alert from '#web/lib/ui/Alert.svelte';
 	import AddWorkspace from './AddWorkspace.svelte';
@@ -18,8 +18,8 @@
 
 	/** The first address of every workspace that was opened. Its page stays, with its terminals. */
 	const opened = new SvelteMap<string, string>();
+	/** The frames of the pages that have loaded. */
 	const frames = new Map<string, HTMLIFrameElement>();
-	const loaded = new Set<string>();
 	/** Orders for pages that have not loaded yet. */
 	const waiting = new Map<string, string>();
 
@@ -32,10 +32,15 @@
 	});
 	$effect(() => {
 		const known = new Set(app.state?.workspaces.map((w) => w.id));
-		for (const id of opened.keys()) if (!known.has(id)) opened.delete(id);
+		for (const id of opened.keys()) {
+			if (known.has(id)) continue;
+			opened.delete(id);
+			frames.delete(id);
+		}
 	});
 	$effect(() => {
-		for (const id of loaded) tell(id, 'theme', theme);
+		const mode = theme;
+		untrack(() => frames.forEach((_, id) => tell(id, 'theme', mode)));
 	});
 
 	function tell(id: string, type: string, value: unknown) {
@@ -48,26 +53,15 @@
 			question = { kind: asked, workspace };
 			return;
 		}
-		if (loaded.has(workspace)) tell(workspace, 'open', path);
+		if (frames.has(workspace)) tell(workspace, 'open', path);
 		else waiting.set(workspace, path);
 	}
-	function frame(id: string) {
-		return (node: HTMLIFrameElement) => {
-			frames.set(id, node);
-			const ready = () => {
-				loaded.add(id);
-				tell(id, 'theme', theme);
-				const path = waiting.get(id);
-				waiting.delete(id);
-				if (path) tell(id, 'open', path);
-			};
-			node.addEventListener('load', ready);
-			return () => {
-				node.removeEventListener('load', ready);
-				frames.delete(id);
-				loaded.delete(id);
-			};
-		};
+	function ready(id: string, frame: HTMLIFrameElement) {
+		frames.set(id, frame);
+		tell(id, 'theme', theme);
+		const path = waiting.get(id);
+		waiting.delete(id);
+		if (path) tell(id, 'open', path);
 	}
 	async function select(id: string) {
 		await send('POST', 'active', { id });
@@ -85,8 +79,8 @@
 			{#each app.state.workspaces as workspace (workspace.id)}
 				{#if opened.has(workspace.id)}
 					<iframe
-						{@attach frame(workspace.id)}
 						src={opened.get(workspace.id)}
+						onload={(event) => ready(workspace.id, event.currentTarget as HTMLIFrameElement)}
 						title="Workspace {workspace.name}"
 						class={{ hidden: workspace !== current || !!workspace.problem }}
 						allow="clipboard-read; clipboard-write; fullscreen"

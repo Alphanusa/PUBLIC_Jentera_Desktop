@@ -28,6 +28,9 @@ var icon []byte
 const hiddenFlag = "--hidden"
 
 func main() {
+	if relay() {
+		return
+	}
 	if err := run(); err != nil {
 		slog.Error("Jentera stopped", "error", err)
 		fatal(err)
@@ -79,27 +82,6 @@ func run() error {
 	desktop.open(running, slices.Contains(os.Args[1:], hiddenFlag))
 	log.Info("Jentera started", "version", version, "system", runtime.GOOS)
 	return app.Run()
-}
-
-// dataDir is where this app keeps everything but its secrets. It stays on this computer,
-// so not in a folder that Windows copies between computers.
-func dataDir() (string, error) {
-	if dir := os.Getenv("JENTERA_DATA"); dir != "" {
-		return dir, nil
-	}
-	switch runtime.GOOS {
-	case "windows":
-		dir, err := os.UserCacheDir()
-		return filepath.Join(dir, "Jentera"), err
-	case "darwin":
-		dir, err := os.UserConfigDir()
-		return filepath.Join(dir, "Jentera"), err
-	}
-	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
-		return filepath.Join(dir, "jentera"), nil
-	}
-	home, err := os.UserHomeDir()
-	return filepath.Join(home, ".local", "share", "jentera"), err
 }
 
 // openLog keeps the log of this run and, once it is large, the one before.

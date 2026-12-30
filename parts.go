@@ -11,12 +11,14 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 
 	"github.com/alphanusa/public_jentera_agent/windows/agent"
 	"github.com/alphanusa/public_jentera_be/local"
 
 	"github.com/alphanusa/public_jentera_desktop/gateway"
 	"github.com/alphanusa/public_jentera_desktop/shell"
+	"github.com/alphanusa/public_jentera_desktop/stdio"
 	"github.com/alphanusa/public_jentera_desktop/workspace"
 )
 
@@ -53,8 +55,10 @@ func start(dir string, native shell.Native, secrets gateway.Secrets, log *slog.L
 		Computer: computer, Releases: releases,
 		Device: device, System: runtime.GOOS, Version: version, Log: log,
 	}
-	stopLocal, stopAgent := func() {}, func() {}
-	jentera, err := startLocal(filepath.Join(dir, "lokal"), computer, secrets)
+	stopLocal, stopAgent, stopMCP := func() {}, func() {}, func() {}
+	// The Local workspace starts first, and has nothing to say to a user without a window.
+	var window atomic.Pointer[shell.Shell]
+	jentera, err := startLocal(filepath.Join(dir, "lokal"), computer, secrets, &window)
 	if err != nil {
 		log.Error("the Local workspace did not start", "error", err)
 		options.LocalProblem = "Workspace Lokal tidak bisa dibuka: " + err.Error()
@@ -82,11 +86,41 @@ func start(dir string, native shell.Native, secrets gateway.Secrets, log *slog.L
 		stopLocal()
 		return nil, nil, err
 	}
+	window.Store(running)
+	if jentera != nil {
+		if stop, err := stdio.Serve(dir, jentera.ServeApp, log); err != nil {
+			log.Error("AI apps can not connect", "error", err)
+		} else {
+			stopMCP = stop
+		}
+	}
 	return running, func() {
+		stopMCP()
 		running.Close()
 		stopAgent()
 		stopLocal()
 	}, nil
+}
+
+// dataDir is where this app keeps everything but its secrets. It stays on this computer,
+// so not in a folder that Windows copies between computers.
+func dataDir() (string, error) {
+	if dir := os.Getenv("JENTERA_DATA"); dir != "" {
+		return dir, nil
+	}
+	switch runtime.GOOS {
+	case "windows":
+		dir, err := os.UserCacheDir()
+		return filepath.Join(dir, "Jentera"), err
+	case "darwin":
+		dir, err := os.UserConfigDir()
+		return filepath.Join(dir, "Jentera"), err
+	}
+	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
+		return filepath.Join(dir, "jentera"), nil
+	}
+	home, err := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "jentera"), err
 }
 
 func sub(files fs.FS, dir string) fs.FS {
@@ -100,7 +134,7 @@ func sub(files fs.FS, dir string) fs.FS {
 const localKey = "kunci-lokal"
 
 // startLocal starts the Jentera of the Local workspace, whose data is in dir.
-func startLocal(dir, computer string, secrets gateway.Secrets) (*local.Jentera, error) {
+func startLocal(dir, computer string, secrets gateway.Secrets, window *atomic.Pointer[shell.Shell]) (*local.Jentera, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -119,7 +153,26 @@ func startLocal(dir, computer string, secrets gateway.Secrets) (*local.Jentera, 
 	if err != nil {
 		return nil, errors.New("penyimpanan aman komputer ini tidak bisa dipakai. " + err.Error())
 	}
-	return local.Start(local.Options{Dir: dir, Key: key, Agent: sub(serverAgent, "build/agent"), Name: computer, User: person()})
+	program, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	tell := func(title, body, path string) {
+		if w := window.Load(); w != nil {
+			w.Tell(shell.Notification{Title: title, Body: body, Workspace: workspace.LocalID, Path: path})
+		}
+	}
+	return local.Start(local.Options{
+		Dir: dir, Key: key, Agent: sub(serverAgent, "build/agent"), Name: computer, User: person(),
+		AppCommand: `"` + program + `" ` + stdio.Command,
+		Asked: func(path string) {
+			tell("Aplikasi AI ingin memakai Jentera", "Buka Jentera untuk mengizinkan atau menolaknya", path)
+			if w := window.Load(); w != nil {
+				w.Open(workspace.LocalID, path)
+			}
+		},
+		Notify: tell,
+	})
 }
 
 // person is the name of whoever uses this account.

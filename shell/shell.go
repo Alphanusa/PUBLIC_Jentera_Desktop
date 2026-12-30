@@ -437,14 +437,11 @@ func (s *Shell) SetSettings(v Settings) error {
 	return nil
 }
 
-// notify tells the user about waiting approvals, unless they already look at them. The
+// notify tells the user about waiting approvals. The
 // command stays out, because notifications can show on a locked screen.
 func (s *Shell) notify(id string, list []gateway.Approval) {
 	w, ok := s.o.Store.Get(id)
-	s.mu.Lock()
-	looking := s.active == id && s.o.Native.Focused()
-	s.mu.Unlock()
-	if !ok || looking || !s.o.Store.Settings().Notifications {
+	if !ok {
 		return
 	}
 	n := Notification{Title: "Izin sudo menunggu di " + w.Name, Workspace: id, Path: "/izin"}
@@ -453,5 +450,15 @@ func (s *Shell) notify(id string, list []gateway.Approval) {
 	} else {
 		n.Body = fmt.Sprintf("%d permintaan", len(list))
 	}
-	s.o.Native.Notify(n)
+	s.Tell(n)
+}
+
+// Tell shows a notification, unless the user turned them off or is looking at its workspace.
+func (s *Shell) Tell(n Notification) {
+	s.mu.Lock()
+	looking := s.active == n.Workspace && s.o.Native.Focused()
+	s.mu.Unlock()
+	if !looking && s.o.Store.Settings().Notifications {
+		s.o.Native.Notify(n)
+	}
 }

@@ -1,0 +1,84 @@
+name: Windows
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # On Linux, as the installer that users get.
+  build:
+    name: Build installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The backend is private, so this build has no Local workspace.
+      WITHOUT_LOCAL: 1
+      VERSION: 0.0.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis
+      - run: scripts/build windows
+      - run: GOOS=windows go build -modfile=dist/without-local.mod -o dist/fake.exe ./internal/fake/server
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/*.exe
+          retention-days: 1
+
+  try:
+    name: Pasang dan pakai di Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+          path: dist
+      - run: npm --prefix ui ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - name: Pasang dan pakai
+        shell: pwsh
+        run: build/windows/try.ps1 -Setup dist/Jentera-0.0.1-setup.exe -Shots dist/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gambar
+          path: dist/shots
+          retention-days: 7
+
+  test:
+    name: Tes Go di Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - shell: bash
+        run: scripts/build without-local
+      # The rest needs the built screens.
+      - shell: bash
+        run: go test -modfile=dist/without-local.mod ./gateway ./secret ./shell ./stdio ./workspace

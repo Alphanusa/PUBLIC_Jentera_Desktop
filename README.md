@@ -17,6 +17,17 @@ Aplikasi dipasang di `C:\Program Files\Jentera`, supaya AI yang memakai akunmu t
 
 Menghapus aplikasi tidak menghapus datamu. Untuk menghapusnya juga, hapus folder `%LOCALAPPDATA%\Jentera` dan entri `Jentera` di Credential Manager.
 
+## Menyambungkan aplikasi AI
+
+Setiap workspace punya halaman **Koneksi MCP** dengan command untuk menyambungkan Claude Code, Codex, dan aplikasi AI lain. Untuk workspace server, aplikasi AI terhubung ke server itu. Untuk workspace Lokal, aplikasi AI di komputer ini menjalankan `Jentera.exe mcp`:
+
+```powershell
+claude mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
+codex mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
+```
+
+Program itu hanya meneruskan ke aplikasi Jentera yang sedang terbuka, jadi Jentera harus terbuka lebih dulu. Saat aplikasi AI pertama kali memakai tool, Jentera bertanya server, folder, dan kemampuan apa yang boleh dipakai.
+
 ## Tempat data
 
 | Data | Tempat |
@@ -24,6 +35,7 @@ Menghapus aplikasi tidak menghapus datamu. Untuk menghapusnya juga, hapus folder
 | Daftar workspace dan pengaturan | `workspace.json` |
 | Workspace Lokal (server, sesi, audit) | `lokal/jentera.db`, SQLite |
 | Workspace yang mengenal komputer ini | `komputer/pc.json` |
+| Pintu untuk aplikasi AI di komputer ini, selama aplikasi terbuka | `mcp.sock` |
 | Catatan aplikasi | `jentera.log` |
 | Login, kunci komputer, dan kunci workspace Lokal | Credential Manager (Windows), Keychain (macOS), Secret Service (Linux) |
 
@@ -38,6 +50,7 @@ SSH key server di workspace Lokal tersimpan di `jentera.db`, dienkripsi dengan k
 | `main.go`, `desktop.go`, `parts.go` | Jendela, tray, notifikasi, dan penyambung semua bagian |
 | `shell/` | Isi aplikasi di luar workspace: tab, "Komputer ini", pengaturan, pembaruan |
 | `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server |
+| `stdio/` | Menyambungkan aplikasi AI di komputer ini ke workspace Lokal lewat MCP |
 | `workspace/`, `secret/` | Daftar workspace dan penyimpanan rahasia |
 | `ui/` | Tampilan bar, "Komputer ini", dan pengaturan (Svelte). Teks statusnya di `ui/src/computer/texts.ts` |
 | `frontend/` | Submodule [PUBLIC_Jentera_FE](https://github.com/Alphanusa/PUBLIC_Jentera_FE), dipakai apa adanya |
@@ -56,7 +69,7 @@ scripts/build linux                   # butuh GTK 4 dan WebKitGTK 6.0
 scripts/build macos
 ```
 
-Repo Jentera bersifat privat, jadi `git` harus sudah login ke GitHub.
+Repo backend bersifat privat, jadi `git` harus sudah login ke GitHub. Tanpa akses itu, `WITHOUT_LOCAL=1 scripts/build windows` membuat aplikasi tanpa workspace Lokal, seperti di CI.
 
 ```bash
 scripts/build prepare                 # sekali, sebelum go test

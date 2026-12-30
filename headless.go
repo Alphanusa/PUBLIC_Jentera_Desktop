@@ -36,10 +36,18 @@ func (h *headless) Window(action string) {
 }
 
 func main() {
+	if relay() {
+		return
+	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	slog.SetDefault(log)
 	h := &headless{quit: make(chan struct{})}
-	running, stop, err := start(os.Getenv("JENTERA_DATA"), h, &fake.Secrets{}, log)
+	dir, err := dataDir()
+	if err != nil {
+		log.Error("Jentera has no folder", "error", err)
+		os.Exit(1)
+	}
+	running, stop, err := start(dir, h, &fake.Secrets{}, log)
 	if err != nil {
 		log.Error("Jentera did not start", "error", err)
 		os.Exit(1)
