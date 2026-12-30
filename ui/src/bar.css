@@ -1,0 +1,17 @@
+html,
+body,
+#app {
+	height: 100%;
+	overflow: hidden;
+	user-select: none;
+}
+
+/* The colours that a workspace can have, from the tokens of the web app. */
+:root {
+	--workspace-gray: var(--text-muted);
+	--workspace-teal: var(--brand);
+	--workspace-blue: var(--info);
+	--workspace-green: var(--success);
+	--workspace-amber: var(--warning);
+	--workspace-red: var(--danger);
+}

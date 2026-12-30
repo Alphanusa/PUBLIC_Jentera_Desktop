@@ -1,0 +1,296 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math/rand/v2"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// APIVersion is the version of Jentera's API that the screens in this app were made for.
+const APIVersion = "0.2.0"
+
+// Info is how a Jentera introduces itself.
+type Info struct {
+	Name       string `json:"name"`
+	APIVersion string `json:"api_version"`
+}
+
+// Errors of Probe, for the person who typed the address.
+var (
+	ErrNotJentera  = errors.New("Alamat itu bukan Jentera, atau versinya belum mendukung aplikasi")
+	ErrServerOld   = errors.New("Jentera di alamat itu versi lama. Minta admin memperbaruinya")
+	ErrAppOld      = errors.New("Aplikasi ini versi lama untuk Jentera di alamat itu. Perbarui aplikasinya")
+	ErrUnreachable = errors.New("Jentera di alamat itu tidak bisa dihubungi. Cek alamat dan koneksimu")
+)
+
+// Probe asks an address whether it is a Jentera that this app can work with.
+func Probe(ctx context.Context, transport http.RoundTripper, address string) (Info, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, address+"/v1/info", nil)
+	if err != nil {
+		return Info{}, err
+	}
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	var info Info
+	if err := Do(client, r, &info); err != nil {
+		var failed *url.Error
+		if errors.As(err, &failed) {
+			return Info{}, errors.Join(ErrUnreachable, err)
+		}
+		return Info{}, errors.Join(ErrNotJentera, err)
+	}
+	return info, compatible(info.APIVersion)
+}
+
+// compatible allows servers that are newer in ways that do not break this app: before
+// version 1 those are the same major version with at least this minor version.
+func compatible(version string) error {
+	theirs, ok := parts(version)
+	ours, _ := parts(APIVersion)
+	switch {
+	case !ok:
+		return ErrNotJentera
+	case theirs[0] > ours[0]:
+		return ErrAppOld
+	case theirs[0] < ours[0] || theirs[1] < ours[1]:
+		return ErrServerOld
+	}
+	return nil
+}
+
+func parts(version string) (n [2]int, ok bool) {
+	fields := strings.Split(version, ".")
+	if len(fields) < 2 {
+		return n, false
+	}
+	for i := range n {
+		v, err := strconv.Atoi(fields[i])
+		if err != nil {
+			return n, false
+		}
+		n[i] = v
+	}
+	return n, true
+}
+
+// Approval is the part of a sudo request that the bar and the notifications need.
+type Approval struct {
+	ID        string    `json:"id"`
+	Status    string    `json:"status"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Server    struct {
+		Name string `json:"name"`
+	} `json:"server"`
+}
+
+func (a Approval) waits() bool { return a.Status == "pending" && time.Now().Before(a.ExpiresAt) }
+
+// watch follows the workspace's events until the user signs out or the app stops.
+func (g *Gateway) watch() {
+	ctx, cancel := context.WithCancel(g.ctx)
+	g.mu.Lock()
+	if g.watching != nil {
+		g.watching()
+	}
+	g.watching = cancel
+	g.mu.Unlock()
+	go func() {
+		for failures := 0; ctx.Err() == nil; failures++ {
+			started := time.Now()
+			wait := g.follow(ctx)
+			g.set(ctx, func(s *State) { s.Connected = false })
+			if time.Since(started) > time.Minute {
+				failures = 0
+			}
+			if wait == 0 {
+				wait = min(time.Minute, time.Second<<min(failures, 6))
+				wait = wait/2 + rand.N(wait/2)
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(wait):
+			}
+		}
+	}()
+}
+
+// set changes the state unless the login it belongs to has ended.
+func (g *Gateway) set(ctx context.Context, change func(*State)) {
+	g.mu.Lock()
+	before := g.state
+	if ctx.Err() == nil {
+		change(&g.state)
+	}
+	changed := g.state != before
+	g.mu.Unlock()
+	if changed {
+		g.o.Changed()
+	}
+}
+
+// follow holds one connection. It returns how long to wait before the next, or zero for
+// the usual delay.
+func (g *Gateway) follow(ctx context.Context) time.Duration {
+	if !g.o.NoLogin {
+		_, err := Probe(ctx, g.o.Transport, strings.TrimSuffix(g.upstream.String(), "/"))
+		if errors.Is(err, ErrServerOld) || errors.Is(err, ErrAppOld) {
+			g.set(ctx, func(s *State) { s.Problem = err.Error() })
+			return 5 * time.Minute
+		}
+		if err != nil {
+			return 0
+		}
+	}
+	header := http.Header{}
+	if token := g.currentToken(); token != "" {
+		header.Set("Authorization", "Bearer "+token)
+	}
+	address := *g.upstream
+	target, err := address.Parse("/v1/events")
+	if err != nil {
+		return 0
+	}
+	socket, answer, err := websocket.Dial(ctx, target.String(), &websocket.DialOptions{HTTPClient: g.client, HTTPHeader: header})
+	if err != nil {
+		switch {
+		case answer == nil:
+			return 0
+		case answer.StatusCode == http.StatusUnauthorized:
+			g.signOut(header, "")
+		case answer.StatusCode == http.StatusForbidden:
+			// The user may open Jentera but not see anything that is worth an event.
+			g.set(ctx, func(s *State) { s.Connected, s.Problem = true, "" })
+			return 5 * time.Minute
+		}
+		return 0
+	}
+	defer func() { _ = socket.CloseNow() }()
+	socket.SetReadLimit(1 << 20)
+	go keepAlive(ctx, socket)
+	for {
+		_, raw, err := socket.Read(ctx)
+		if err != nil {
+			if websocket.CloseStatus(err) == 4401 {
+				g.signOut(header, "")
+			}
+			return 0
+		}
+		var event struct {
+			Type string          `json:"type"`
+			Data json.RawMessage `json:"data"`
+		}
+		if json.Unmarshal(raw, &event) != nil {
+			continue
+		}
+		switch event.Type {
+		case "ready":
+			if !g.reload(ctx) {
+				return 0
+			}
+			g.set(ctx, func(s *State) { s.Connected, s.Problem = true, "" })
+		case "approval.updated":
+			var a Approval
+			if json.Unmarshal(event.Data, &a) == nil {
+				g.apply(ctx, false, a)
+			}
+		}
+	}
+}
+
+// keepAlive notices a connection that died without a word, such as after sleep.
+func keepAlive(ctx context.Context, socket *websocket.Conn) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+		ping, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err := socket.Ping(ping)
+		cancel()
+		if err != nil {
+			_ = socket.CloseNow()
+			return
+		}
+	}
+}
+
+// reload reads the waiting approvals, because events are not kept while disconnected.
+func (g *Gateway) reload(ctx context.Context) bool {
+	var list []Approval
+	err := g.call(ctx, http.MethodGet, "/v1/approvals?status=pending&size=1000", nil, &list)
+	var refused *Refusal
+	if errors.As(err, &refused) && refused.Status == http.StatusForbidden {
+		err = nil
+	}
+	if err != nil {
+		g.o.Log.Warn("reading the approvals failed", "workspace", g.o.ID, "error", err)
+		return false
+	}
+	g.apply(ctx, true, list...)
+	return true
+}
+
+// apply takes in approvals, as the whole list or as single changes.
+func (g *Gateway) apply(ctx context.Context, whole bool, list ...Approval) {
+	var fresh []Approval
+	g.mu.Lock()
+	if ctx.Err() != nil {
+		g.mu.Unlock()
+		return
+	}
+	if whole {
+		clear(g.approvals)
+	}
+	for _, a := range list {
+		if !a.waits() {
+			delete(g.approvals, a.ID)
+			continue
+		}
+		g.approvals[a.ID] = a
+		if !g.told[a.ID] {
+			g.told[a.ID] = true
+			fresh = append(fresh, a)
+		}
+	}
+	g.nextExpiry()
+	g.mu.Unlock()
+	g.o.Changed()
+	if len(fresh) > 0 {
+		g.o.Asked(fresh)
+	}
+}
+
+// nextExpiry updates the count when the first approval runs out, with g.mu held.
+func (g *Gateway) nextExpiry() {
+	if g.expiry != nil {
+		g.expiry.Stop()
+	}
+	var first time.Time
+	for _, a := range g.approvals {
+		if a.waits() && (first.IsZero() || a.ExpiresAt.Before(first)) {
+			first = a.ExpiresAt
+		}
+	}
+	if first.IsZero() {
+		return
+	}
+	g.expiry = time.AfterFunc(time.Until(first)+50*time.Millisecond, func() {
+		if g.ctx.Err() != nil {
+			return
+		}
+		g.mu.Lock()
+		g.nextExpiry()
+		g.mu.Unlock()
+		g.o.Changed()
+	})
+}

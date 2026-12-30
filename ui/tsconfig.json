@@ -1,0 +1,14 @@
+{
+	"compilerOptions": {
+		"target": "esnext",
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true,
+		"types": ["vite/client", "svelte", "node"],
+		"paths": { "#web/*": ["../frontend/src/*"] }
+	},
+	"include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+}
