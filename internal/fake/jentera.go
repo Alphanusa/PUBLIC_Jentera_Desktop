@@ -194,6 +194,11 @@ func Start() *Jentera {
 	}))
 	mux.HandleFunc("POST /v1/servers", signedIn(j.register))
 	mux.HandleFunc("GET /v1/agent/connect", j.connect)
+	// For tests in another process, which can not call Ask.
+	mux.HandleFunc("POST /uji/izin/{id}", func(w http.ResponseWriter, r *http.Request) {
+		j.Ask(r.PathValue("id"), time.Now().Add(5*time.Minute))
+		data(w, nil)
+	})
 	j.Server = httptest.NewServer(mux)
 	return j
 }

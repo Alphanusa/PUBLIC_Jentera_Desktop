@@ -1,13 +1,13 @@
 /**
  * Uses the installed app on a real Windows through the debugging port of its WebView2
- * (see build/windows/try.ps1): node windows.mjs <address of the fake> <folder> <pictures>
+ * (see build/windows/try.ps1): node windows.mjs <address of the fake> <folder> <pictures> [tray]
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
-const [address, work, shots] = process.argv.slice(2);
+const [address, work, shots, part] = process.argv.slice(2);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const step = (text) => console.log(new Date().toISOString().slice(11, 19), text);
 
@@ -20,22 +20,50 @@ page.setDefaultTimeout(30_000);
 page.on('pageerror', (e) => step(`PAGEERROR ${e.stack}`));
 step(`WebView2 ${browser.version()}`);
 
-/** The page as WebView2 draws it, and the whole screen as Windows shows it. */
+const powershell = (script, ...args) =>
+	execFileSync('powershell', ['-NoProfile', '-File', join(import.meta.dirname, `../../build/windows/${script}.ps1`), ...args], { encoding: 'utf8' }).trim();
+/** The whole screen, as Windows shows it. */
+const screen = (name) => powershell('shot', join(shots, `${name}-layar.png`));
+/** The page too, as WebView2 draws it. */
 async function shot(name) {
-	await page.screenshot({ path: join(shots, `${name}.png`) }).catch((e) => step(`no picture: ${e}`));
-	execFileSync('powershell', ['-NoProfile', '-File', join(import.meta.dirname, '../../build/windows/shot.ps1'), join(shots, `${name}-layar.png`)]);
+	screen(name);
+	await page.screenshot({ path: join(shots, `${name}.png`), timeout: 5000 }).catch((e) => step(`no picture: ${e}`));
 }
 
-try {
-	await page.getByRole('tab', { name: 'Lokal' }).waitFor();
-	await shot('1-mulai');
-
+async function login() {
 	await page.getByRole('button', { name: 'Tambah workspace' }).first().click();
 	await page.getByLabel('Alamat Jentera').fill(address);
 	await page.getByLabel('Nama workspace').fill('Kantor');
 	await page.getByRole('button', { name: 'Login lewat browser' }).click();
 	await expect(page.getByRole('tab', { name: 'Kantor' })).toHaveAttribute('aria-selected', 'true', { timeout: 90_000 });
 	step('login lewat browser');
+}
+
+/** Tray and notifications, as the account that owns the desktop. */
+async function tray() {
+	await login();
+	await page.getByRole('tab', { name: 'Komputer ini' }).click();
+	await page.getByText('Komputer ini belum bisa dikontrol').waitFor();
+	await shot('7-administrator');
+
+	await page.getByRole('button', { name: 'Kecilkan' }).click();
+	await fetch(`${address}/uji/izin/satu`, { method: 'POST' });
+	await wait(4000);
+	screen('8-notifikasi');
+
+	step(`ikon tray: ${powershell('tray', 'right')}`);
+	await wait(1500);
+	screen('9-menu-tray');
+	powershell('tray', 'left');
+	await wait(3000);
+	await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
+	step('klik ikon tray membuka jendela');
+	await shot('10-klik-tray');
+}
+
+async function use() {
+	await shot('1-mulai');
+	await login();
 	await shot('2-login');
 
 	await page.getByRole('tab', { name: 'Komputer ini' }).click();
@@ -65,8 +93,13 @@ try {
 
 	await page.getByRole('button', { name: 'Tutup jendela' }).click();
 	await wait(2000);
-	step('jendela ditutup, aplikasi tetap di tray');
-	await shot('6-tray');
+	step('jendela ditutup');
+	screen('6-ditutup');
+}
+
+try {
+	await page.getByRole('tab', { name: 'Lokal' }).waitFor();
+	await (part === 'tray' ? tray() : use());
 } catch (e) {
 	step(`GAGAL ${e}`);
 	await shot('gagal');

@@ -42,11 +42,20 @@ try {
     node "$root\ui\e2e\windows.mjs" $address "$work" "$Shots"
     if ($LASTEXITCODE -ne 0) { throw 'percobaan gagal' }
     if ((Install $Setup) -ne 2) { throw 'pemasangan ulang seharusnya ditolak saat aplikasi berjalan' }
+
+    # Windows shows tray icons and notifications only for the account that owns the desktop.
+    Stop-Process -Name Jentera -Force
+    Start-Sleep 3
+    Start-Process cmd "/c $work\mulai.cmd"
+    node "$root\ui\e2e\windows.mjs" $address "$work" "$Shots" tray
+    if ($LASTEXITCODE -ne 0) { throw 'percobaan tray gagal' }
 } finally {
     powershell -NoProfile -File "$PSScriptRoot\shot.ps1" "$Shots\akhir.png"
     Get-Process | Where-Object { $_.Path -like '*Jentera*' -or $_.Name -in 'msedge', 'explorer' } | Format-Table Id, Name, SI, Path | Out-String
     '--- server tiruan'; Get-Content "$work\jentera.txt", "$work\jentera-err.txt"
-    '--- aplikasi'; Get-Content C:\Users\uji\AppData\Local\Jentera\jentera.log -ErrorAction SilentlyContinue
+    foreach ($data in 'C:\Users\uji\AppData\Local', $env:LOCALAPPDATA) {
+        "--- aplikasi, $data"; Get-Content "$data\Jentera\jentera.log" -ErrorAction SilentlyContinue
+    }
     Get-Process Jentera -ErrorAction SilentlyContinue | Stop-Process -Force
     Stop-Process $jentera -Force
 }
