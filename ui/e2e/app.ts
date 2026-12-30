@@ -51,7 +51,9 @@ export class App {
 		await expect(page.getByRole('heading', { name: 'Selesaikan login di browser' })).toBeVisible();
 		const browser = await page.context().browser()!.newContext();
 		const login = await browser.newPage();
-		await login.goto(await this.said('browser'));
+		const address = await this.said('browser');
+		// Jentera limits how often someone can start to log in.
+		await expect(async () => expect((await login.goto(address))!.status()).not.toBe(429)).toPass({ timeout: 40_000 });
 		await login.getByRole('link', { name: user, exact: true }).click();
 		await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
 		await browser.close();

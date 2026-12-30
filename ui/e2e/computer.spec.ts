@@ -103,8 +103,8 @@ test('a workspace controls this computer only while the user allows it', async (
 	await expect(page.getByText(`tampil sebagai ${name}-baru`)).toBeVisible();
 	expect((await mine())!.id).toBe(server.id);
 
-	// Revoked in the workspace. It knows that the terminals ended.
-	await app.ask('Kantor', 'DELETE', `servers/${server.id}`);
+	// Revoked in the workspace, once it knows that the terminals ended.
+	await expect(() => app.ask('Kantor', 'DELETE', `servers/${server.id}`)).toPass({ timeout: 20_000 });
 	await expect(page.getByText('Akses dicabut dari Kantor')).toBeVisible();
 	await expect(allow).not.toBeChecked();
 	await shot(app, '8-dicabut');

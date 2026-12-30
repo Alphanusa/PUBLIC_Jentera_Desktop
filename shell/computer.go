@@ -288,18 +288,26 @@ func (s *Shell) Forbid(id string) error {
 	if !ok {
 		return nil
 	}
+	running := func() []agent.Session {
+		return slices.DeleteFunc(s.o.Agent.Sessions(), func(t agent.Session) bool { return t.LinkID != link.ID || !t.Running })
+	}
 	stop := func() error {
 		var err error
-		for _, t := range s.o.Agent.Sessions() {
-			if t.LinkID == link.ID && t.Running {
-				err = errors.Join(err, ignoreEnded(s.o.Agent.Stop(t.ID)))
-			}
+		for _, t := range running() {
+			err = errors.Join(err, ignoreEnded(s.o.Agent.Stop(t.ID)))
 		}
 		return err
 	}
 	// First while the workspace is still connected, so it hears that they ended, and then
 	// whatever it opened in the meantime.
-	return errors.Join(stop(), s.o.Agent.SetLinkEnabled(link.ID, false), stop())
+	err := stop()
+	for range 50 {
+		if len(running()) == 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return errors.Join(err, s.o.Agent.SetLinkEnabled(link.ID, false), stop())
 }
 
 func ignoreEnded(err error) error {
