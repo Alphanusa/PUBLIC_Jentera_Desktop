@@ -3,7 +3,6 @@
 	import Button from '#web/lib/ui/Button.svelte';
 	import Dialog from '#web/lib/ui/Dialog.svelte';
 	import Icon from '#web/lib/ui/Icon.svelte';
-	import Glyph from './Glyph.svelte';
 	import { loginError, messageOf, send, type Workspace } from './app.svelte.ts';
 
 	let { workspace, oncancel }: { workspace: Workspace; oncancel: () => void } = $props();
@@ -28,7 +27,7 @@
 	{/if}
 	{#snippet actions()}
 		<Button kind="ghost" icon="close" onclick={oncancel}>Batal</Button>
-		<Button onclick={again}><Glyph name="open_in_new" />Buka browser lagi</Button>
+		<Button icon="open_in_new" onclick={again}>{workspace.login_error === 'no_access' ? 'Pakai akun lain' : 'Buka browser lagi'}</Button>
 	{/snippet}
 </Dialog>
 

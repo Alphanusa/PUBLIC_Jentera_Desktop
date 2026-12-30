@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,9 +27,9 @@ type Info struct {
 // Errors of Probe, for the person who typed the address.
 var (
 	ErrNotJentera  = errors.New("Alamat itu bukan Jentera, atau versinya belum mendukung aplikasi")
-	ErrServerOld   = errors.New("Jentera di alamat itu versi lama. Minta admin memperbaruinya")
-	ErrAppOld      = errors.New("Aplikasi ini versi lama untuk Jentera di alamat itu. Perbarui aplikasinya")
-	ErrUnreachable = errors.New("Jentera di alamat itu tidak bisa dihubungi. Cek alamat dan koneksimu")
+	ErrServerOld   = errors.New("Jentera di workspace ini versi lama. Minta admin memperbaruinya")
+	ErrAppOld      = errors.New("Jentera di workspace ini memakai versi yang lebih baru dari aplikasi ini. Perbarui aplikasinya")
+	ErrUnreachable = errors.New("Alamat itu tidak bisa dihubungi. Cek ejaan alamat dan internetmu")
 )
 
 // Probe asks an address whether it is a Jentera that this app can work with.
@@ -202,6 +203,11 @@ func (g *Gateway) follow(ctx context.Context) time.Duration {
 			if json.Unmarshal(event.Data, &a) == nil {
 				g.apply(ctx, false, a)
 			}
+		case "server.updated":
+			var one Server
+			if json.Unmarshal(event.Data, &one) == nil {
+				g.o.Servers(map[string]string{one.ID: one.Name})
+			}
 		}
 	}
 }
@@ -224,20 +230,49 @@ func keepAlive(ctx context.Context, socket *websocket.Conn) {
 	}
 }
 
-// reload reads the waiting approvals, because events are not kept while disconnected.
+// Server is a server or computer in the workspace, as far as the app itself needs it.
+type Server struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	Status   string `json:"status"`
+}
+
+// reload reads the waiting approvals and the names of servers, because events are not kept while disconnected.
 func (g *Gateway) reload(ctx context.Context) bool {
 	var list []Approval
-	err := g.call(ctx, http.MethodGet, "/v1/approvals?status=pending&size=1000", nil, &list)
-	var refused *Refusal
-	if errors.As(err, &refused) && refused.Status == http.StatusForbidden {
-		err = nil
-	}
+	err := allowed(g.call(ctx, http.MethodGet, "/v1/approvals?status=pending&size=1000", nil, &list))
 	if err != nil {
 		g.o.Log.Warn("reading the approvals failed", "workspace", g.o.ID, "error", err)
 		return false
 	}
 	g.apply(ctx, true, list...)
+	var servers []Server
+	if err := allowed(g.call(ctx, http.MethodGet, "/v1/servers", nil, &servers)); err != nil {
+		g.o.Log.Warn("reading the servers failed", "workspace", g.o.ID, "error", err)
+		return false
+	}
+	names := map[string]string{}
+	for _, one := range servers {
+		names[one.ID] = one.Name
+	}
+	g.o.Servers(names)
+	var me struct{ Name, Email string }
+	if err := g.call(ctx, http.MethodGet, "/v1/auth/me", nil, &me); err != nil {
+		g.o.Log.Warn("reading the user failed", "workspace", g.o.ID, "error", err)
+	} else {
+		g.set(ctx, func(s *State) { s.User = cmp.Or(me.Email, me.Name) })
+	}
 	return true
+}
+
+// allowed takes away the error that says that the user may not see something.
+func allowed(err error) error {
+	var refused *Refusal
+	if errors.As(err, &refused) && refused.Status == http.StatusForbidden {
+		return nil
+	}
+	return err
 }
 
 // apply takes in approvals, as the whole list or as single changes.

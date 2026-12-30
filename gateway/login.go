@@ -364,6 +364,32 @@ type Refusal struct {
 
 func (r *Refusal) Error() string { return fmt.Sprintf("%d %s: %s", r.Status, r.Code, r.Message) }
 
+// Client sends requests to the workspace's server with the user's login. Use it at once:
+// after signing out, its requests are refused.
+func (g *Gateway) Client() *http.Client {
+	return &http.Client{Transport: bearer{g, g.currentToken()}, CheckRedirect: g.client.CheckRedirect}
+}
+
+type bearer struct {
+	g     *Gateway
+	token string
+}
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme != b.g.upstream.Scheme || r.URL.Host != b.g.upstream.Host {
+		return nil, errors.New("the login is not for this address")
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+b.token)
+	return b.g.o.Transport.RoundTrip(r)
+}
+
+// Call makes one of the app's own requests, and reads the answer's data into out. An
+// answer that is not a success is a *Refusal.
+func (g *Gateway) Call(ctx context.Context, method, path string, in, out any) error {
+	return g.call(ctx, method, path, in, out)
+}
+
 // call makes one of the app's own requests, and reads the answer's data into out.
 func (g *Gateway) call(ctx context.Context, method, path string, in, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)

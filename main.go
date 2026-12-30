@@ -1,11 +1,12 @@
+//go:build !headless
+
 // Jentera for the desktop. It opens in the Local workspace, which needs no server and no
 // login, and connects to any number of Jentera servers as separate workspaces.
 package main
 
 import (
-	"embed"
+	_ "embed"
 	"io"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -18,20 +19,10 @@ import (
 
 	"github.com/alphanusa/public_jentera_desktop/secret"
 	"github.com/alphanusa/public_jentera_desktop/shell"
-	"github.com/alphanusa/public_jentera_desktop/workspace"
 )
 
-var (
-	//go:embed all:frontend/build
-	screens embed.FS
-	//go:embed all:ui/dist
-	bar embed.FS
-	//go:embed build/icon.png
-	icon []byte
-
-	// version is set by the build.
-	version = "dev"
-)
+//go:embed build/icon.png
+var icon []byte
 
 // hiddenFlag starts in the tray only, as when the computer turns on.
 const hiddenFlag = "--hidden"
@@ -80,36 +71,14 @@ func run() error {
 	})
 	desktop.app = app
 
-	store, err := workspace.Open(filepath.Join(dir, "workspace.json"))
+	running, stop, err := start(dir, desktop, secret.Keyring{Service: "Jentera"}, log)
 	if err != nil {
 		return err
 	}
-	device, _ := os.Hostname()
-	name := "Jentera Desktop"
-	if device != "" {
-		name += " di " + device
-	}
-	running, err := shell.Start(shell.Options{
-		Store: store, Secrets: secret.Keyring{Service: "Jentera"}, Native: desktop,
-		Bar: sub(bar, "ui/dist"), Screens: sub(screens, "frontend/build"),
-		LocalProblem: "Workspace Lokal belum tersedia di versi ini.",
-		Device:       name, System: runtime.GOOS, Version: version, Log: log,
-	})
-	if err != nil {
-		return err
-	}
-	defer running.Close()
+	defer stop()
 	desktop.open(running, slices.Contains(os.Args[1:], hiddenFlag))
 	log.Info("Jentera started", "version", version, "system", runtime.GOOS)
 	return app.Run()
-}
-
-func sub(files fs.FS, dir string) fs.FS {
-	inside, err := fs.Sub(files, dir)
-	if err != nil {
-		panic(err) // The path is a constant.
-	}
-	return inside
 }
 
 // dataDir is where this app keeps everything but its secrets. It stays on this computer,
@@ -159,12 +128,17 @@ func (d *desktop) open(running *shell.Shell, hidden bool) {
 			application.PermissionGeolocation:   application.PermissionDeny,
 		},
 	})
-	// Closing only hides the window: sessions, notifications, and the tray go on.
 	d.window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if !d.quitting.Load() {
-			e.Cancel()
-			d.window.Hide()
+		if d.quitting.Load() {
+			return
 		}
+		e.Cancel()
+		if running.Closed() {
+			// Terminals, notifications, and the tray go on.
+			d.window.Hide()
+			return
+		}
+		running.Quit()
 	})
 	size := func(*application.WindowEvent) { running.SetMaximised(d.window.IsMaximised()) }
 	for _, kind := range []events.WindowEventType{events.Common.WindowMaximise, events.Common.WindowUnMaximise, events.Common.WindowRestore} {

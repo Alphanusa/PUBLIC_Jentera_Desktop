@@ -3,12 +3,13 @@
 	import Button from '#web/lib/ui/Button.svelte';
 	import Dialog from '#web/lib/ui/Dialog.svelte';
 	import Field from '#web/lib/ui/Field.svelte';
-	import { messageOf, send, type Workspace } from './app.svelte.ts';
+	import { app, messageOf, send, type Workspace } from './app.svelte.ts';
 
 	type Props = { workspace: Workspace; removing: boolean; onclose: () => void };
 	let { workspace, removing, onclose }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let name = $state(workspace.name);
+	const running = $derived(app.state?.computer?.sessions.filter((s) => s.running && s.workspace === workspace.id).length ?? 0);
 	let busy = $state(false);
 	let failure = $state<string>();
 
@@ -28,12 +29,13 @@
 	}
 </script>
 
-<Dialog title={removing ? `Hapus workspace ${workspace.name}?` : 'Ganti nama workspace'} onclose={onclose}>
+<Dialog title={removing ? `Hapus workspace ${workspace.name}?` : 'Ubah nama workspace'} tone={removing ? 'danger' : 'neutral'} {onclose}>
 	<form id="ubah" onsubmit={run}>
 		{#if removing}
 			<p class="muted">
-				Aplikasi ini keluar dari {workspace.host} dan tabnya hilang. Server, sesi, dan data di Jentera itu tidak
-				terhapus, jadi kamu bisa menambahkannya lagi.
+				Workspace ini hilang dari aplikasi{app.state?.computer ? ` dan komputer ini tidak bisa dikontrol dari ${workspace.name} lagi` : ''}.
+				Data di {workspace.name} tidak terhapus.
+				{#if running > 0}{running} sesi AI di komputer ini langsung berhenti.{/if}
 			</p>
 		{:else}
 			<Field label="Nama workspace" hint="Hanya tampil di aplikasi ini" bind:value={name} maxlength={40} autocomplete="off" required />

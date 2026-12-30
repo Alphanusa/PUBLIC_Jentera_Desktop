@@ -1,0 +1,80 @@
+/**
+ * What the "Komputer ini" tab says about a workspace. All its status texts are here, so they
+ * can change without touching the screens.
+ */
+import type { IconName } from '#web/lib/ui/icons.ts';
+import type { Link, LocalSession, Workspace } from '../app.svelte.ts';
+
+/** What the user is asked before something happens on this computer. */
+export type Question =
+	| { kind: 'allow' | 'describe' | 'forbid'; workspace: string }
+	| { kind: 'stop' | 'quit'; workspace?: string }
+	| { kind: 'end'; session: LocalSession };
+
+export type Standing = {
+	text: string;
+	/** Only for something that the user should notice. */
+	title?: string;
+	tone?: 'warning' | 'danger';
+	icon?: IconName;
+	action?: 'login' | 'reconnect';
+};
+
+export function standing(workspace: Workspace, link: Link | undefined, running: number): Standing {
+	const { name } = workspace;
+	if (link?.status === 'removed') {
+		return {
+			title: `Akses dicabut dari ${name}`,
+			text: `Sakelarnya mati sendiri. Nyalakan lagi kalau komputer ini masih mau dipakai di ${name}.`,
+			tone: 'danger',
+			icon: 'link_off'
+		};
+	}
+	if (!link?.allowed) {
+		return workspace.signed_in
+			? { text: 'Tidak bisa membuka terminal atau file di komputer ini' }
+			: { title: `Login ke ${name} sudah habis`, text: 'Login lagi untuk mengizinkan komputer ini.', tone: 'warning', icon: 'login', action: 'login' };
+	}
+	switch (link.status) {
+		case 'connected':
+			return { text: `Komputer ini tampil sebagai ${link.name}, ${running > 0 ? `${running} sesi berjalan` : 'belum ada sesi'}` };
+		case 'replaced':
+			return {
+				title: `${name} tersambung ke komputer lain`,
+				text: `${link.reason} Kalau komputer ini yang benar, sambungkan lagi.`,
+				tone: 'warning',
+				icon: 'warning',
+				action: 'reconnect'
+			};
+		case 'disconnected':
+			return {
+				title: `${name} tidak bisa dihubungi`,
+				text: 'Jentera mencoba menyambung lagi sendiri. Sesi di komputer ini tetap berjalan dan bisa kamu ambil alih.',
+				tone: 'danger',
+				icon: 'cloud_off',
+				action: 'reconnect'
+			};
+		default:
+			return { title: `Menyambung ke ${name}`, text: 'Biasanya hanya beberapa detik.', tone: 'warning', icon: 'hourglass_top' };
+	}
+}
+
+/** Who has the control of a terminal. */
+export function controller(session: LocalSession, workspace: string): string {
+	if (session.local) return 'Dikendalikan kamu';
+	return session.holder ? `Dikendalikan ${session.holder} dari ${workspace}` : `Dibuka dari ${workspace}`;
+}
+
+const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
+const day = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export function since(time: string, now = new Date()): string {
+	const at = new Date(time);
+	return (at.toDateString() === now.toDateString() ? clock : day).format(at);
+}
+
+/** What a terminal is for and where it started, such as "Mencoba installer di C:\Projek". */
+export function work({ purpose, directory }: LocalSession): string {
+	if (!purpose) return directory;
+	return directory ? `${purpose} di ${directory}` : purpose;
+}

@@ -58,7 +58,9 @@ type Options struct {
 	Returned func()
 	// Asked hears of approvals that wait for the user and that it has not been told of.
 	Asked func([]Approval)
-	Log   *slog.Logger
+	// Servers hears the present names of servers, by id.
+	Servers func(names map[string]string)
+	Log     *slog.Logger
 }
 
 // State is what the app's bar shows about a workspace.
@@ -71,6 +73,8 @@ type State struct {
 	// Problem is a sentence for the user about why the workspace can not be used.
 	Problem string `json:"problem"`
 	Pending int    `json:"pending"`
+	// User is who is signed in, as an email address or else a name.
+	User string `json:"user"`
 }
 
 // Gateway serves one workspace.
@@ -242,7 +246,7 @@ func (g *Gateway) serveTheme(w http.ResponseWriter) {
 	mode, _ := json.Marshal(g.o.Theme())
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprintf(w, `{
+	_, _ = fmt.Fprintf(w, `{
 	const mode = %s;
 	if (mode === 'light' || mode === 'dark') {
 		document.documentElement.dataset.theme = mode;
@@ -258,7 +262,7 @@ func (g *Gateway) serveDesktop(w http.ResponseWriter, r *http.Request) {
 		shell, _ := json.Marshal(g.o.Shell())
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprintf(w, "const shell = %s;\n%s", shell, bridge)
+		_, _ = fmt.Fprintf(w, "const shell = %s;\n%s", shell, bridge)
 	case "GET wait.js":
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		_, _ = w.Write(waitScript)

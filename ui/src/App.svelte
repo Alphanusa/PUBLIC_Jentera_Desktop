@@ -6,10 +6,15 @@
 	import Bar from './Bar.svelte';
 	import EditWorkspace from './EditWorkspace.svelte';
 	import SigningIn from './SigningIn.svelte';
+	import ComputerPage from './computer/ComputerPage.svelte';
+	import Questions from './computer/Questions.svelte';
+	import SettingsPage from './SettingsPage.svelte';
 	import { app, listen, send, type Order, type Workspace } from './app.svelte.ts';
+	import type { Question } from './computer/texts.ts';
 	import { resize, type Edge } from './native.ts';
 
 	let dialog = $state<'add' | { workspace: Workspace; removing: boolean }>();
+	let question = $state<Question>();
 
 	/** The first address of every workspace that was opened. Its page stays, with its terminals. */
 	const opened = new SvelteMap<string, string>();
@@ -37,7 +42,12 @@
 		const origin = app.state?.workspaces.find((w) => w.id === id)?.origin;
 		if (origin) frames.get(id)?.contentWindow?.postMessage({ type, value }, origin);
 	}
-	function obey({ workspace, path }: Order) {
+	function obey({ workspace, path, dialog: asked }: Order) {
+		if (asked) {
+			dialog = undefined;
+			question = { kind: asked, workspace };
+			return;
+		}
 		if (loaded.has(workspace)) tell(workspace, 'open', path);
 		else waiting.set(workspace, path);
 	}
@@ -86,6 +96,11 @@
 					<div class="problem"><Alert tone="warning" title="Workspace {workspace.name} belum bisa dibuka">{workspace.problem}</Alert></div>
 				{/if}
 			{/each}
+			{#if app.state.active === 'computer' && app.state.computer}
+				<ComputerPage app={app.state} computer={app.state.computer} onask={(q) => (question = q)} onadd={() => (dialog = 'add')} />
+			{:else if app.state.active === 'settings'}
+				<SettingsPage app={app.state} onadd={() => (dialog = 'add')} onedit={(workspace, removing) => (dialog = { workspace, removing })} />
+			{/if}
 		</main>
 		{#if app.state.system !== 'darwin' && !app.state.maximised}
 			{#each edges as edge (edge)}
@@ -103,6 +118,8 @@
 		<AddWorkspace onclose={() => (dialog = undefined)} />
 	{:else if dialog}
 		<EditWorkspace {...dialog} onclose={() => (dialog = undefined)} />
+	{:else if question}
+		<Questions {question} app={app.state} onclose={() => (question = undefined)} />
 	{/if}
 {/if}
 

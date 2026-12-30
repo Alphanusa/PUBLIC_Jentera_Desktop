@@ -70,6 +70,7 @@ func (w *world) begin() {
 			return nil
 		},
 		Changed: func() {}, Returned: func() {},
+		Servers: func(map[string]string) {},
 		Asked: func(list []gateway.Approval) {
 			w.mu.Lock()
 			defer w.mu.Unlock()

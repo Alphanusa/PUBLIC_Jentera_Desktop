@@ -3,15 +3,18 @@
 	import Button from '#web/lib/ui/Button.svelte';
 	import Dialog from '#web/lib/ui/Dialog.svelte';
 	import Field from '#web/lib/ui/Field.svelte';
-	import Glyph from './Glyph.svelte';
-	import { messageOf, send } from './app.svelte.ts';
+	import { addressErrors, Failure, messageOf, send } from './app.svelte.ts';
 
 	let { onclose }: { onclose: () => void } = $props();
 	let address = $state('');
 	let name = $state('');
 	let busy = $state(false);
-	let failure = $state<string>();
+	let failure = $state.raw<Failure>();
 
+	function update() {
+		onclose();
+		void send('POST', 'active', { id: 'settings' });
+	}
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
@@ -20,7 +23,7 @@
 			await send('POST', 'workspaces', { address, name });
 			onclose();
 		} catch (error) {
-			failure = messageOf(error);
+			failure = error instanceof Failure ? error : new Failure({ message: messageOf(error) });
 		} finally {
 			busy = false;
 		}
@@ -35,9 +38,15 @@
 		<Field label="Nama workspace" hint="Tampil di tab, boleh diganti" bind:value={name}
 			placeholder="Kantor" maxlength={40} autocomplete="off" required />
 	</form>
-	{#if failure}<Alert tone="danger" title={failure} />{/if}
+	{#if failure}
+		{const known = $derived(addressErrors[failure.code])}
+		<Alert tone="danger" title={known?.title ?? failure.message}>
+			{#if known}{known.text}{/if}
+			{#if failure.code === 'app_old'}<div><Button kind="ghost" icon="refresh" onclick={update}>Cek pembaruan</Button></div>{/if}
+		</Alert>
+	{/if}
 	{#snippet actions()}
 		<Button kind="ghost" icon="close" onclick={onclose}>Batal</Button>
-		<Button kind="primary" type="submit" form="tambah" {busy}><Glyph name="open_in_new" />Login lewat browser</Button>
+		<Button kind="primary" type="submit" form="tambah" icon="open_in_new" {busy}>Login lewat browser</Button>
 	{/snippet}
 </Dialog>

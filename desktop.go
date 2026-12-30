@@ -1,9 +1,13 @@
+//go:build !headless
+
 package main
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
+	"sync"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -20,6 +24,10 @@ type desktop struct {
 	shell    *shell.Shell
 	quitting atomic.Bool
 	notices  atomic.Uint64
+
+	trayMu    sync.Mutex
+	trayTip   string
+	trayShown []trayEntry
 }
 
 var _ shell.Native = (*desktop)(nil)
@@ -45,6 +53,9 @@ func (d *desktop) Window(action string) {
 		d.window.ToggleMaximise()
 	case "close":
 		d.window.Close()
+	case "quit":
+		d.quitting.Store(true)
+		d.app.Quit()
 	}
 }
 
@@ -73,11 +84,6 @@ func (d *desktop) Notify(n shell.Notification) {
 	if err != nil {
 		slog.Warn("sending a notification failed", "error", err)
 	}
-}
-
-func (d *desktop) quit() {
-	d.quitting.Store(true)
-	d.app.Quit()
 }
 
 // notifier starts the notifications, without which the app still works.
@@ -109,20 +115,113 @@ func (d *desktop) openTray() {
 	d.tray.SetIcon(icon)
 	d.tray.SetTooltip("Jentera")
 	d.tray.OnClick(d.ShowWindow)
-	menu := d.app.NewMenu()
-	menu.Add("Buka Jentera").OnClick(func(*application.Context) { d.ShowWindow() })
-	menu.AddSeparator()
-	menu.Add("Keluar dari aplikasi").OnClick(func(*application.Context) { d.quit() })
-	d.tray.SetMenu(menu)
-	d.shell.OnChange(func(state shell.State) {
-		pending := 0
-		for _, w := range state.Workspaces {
-			pending += w.Pending
-		}
-		tip := "Jentera"
-		if pending > 0 {
-			tip = fmt.Sprintf("Jentera, %d izin menunggu", pending)
-		}
+	d.shell.OnChange(d.showTray)
+}
+
+// showTray brings the menu and the tooltip up to date.
+func (d *desktop) showTray(state shell.State) {
+	pending := 0
+	for _, w := range state.Workspaces {
+		pending += w.Pending
+	}
+	tip := "Jentera"
+	if pending > 0 {
+		tip = fmt.Sprintf("Jentera, %d izin menunggu", pending)
+	}
+	entries := trayMenu(state)
+	d.trayMu.Lock()
+	defer d.trayMu.Unlock()
+	if d.trayTip != tip {
+		d.trayTip = tip
 		d.tray.SetTooltip(tip)
-	})
+	}
+	if slices.Equal(entries, d.trayShown) {
+		return // An open menu closes when it is replaced.
+	}
+	d.trayShown = entries
+	menu := d.app.NewMenu()
+	for _, e := range entries {
+		run := func(*application.Context) { d.choose(e) }
+		switch e.kind {
+		case trayLine:
+			menu.AddSeparator()
+		case trayText:
+			menu.Add(e.label).SetEnabled(false)
+		case trayAllow, trayForbid:
+			menu.AddCheckbox(e.label, e.kind == trayForbid).OnClick(run)
+		default:
+			menu.Add(e.label).OnClick(run)
+		}
+	}
+	d.tray.SetMenu(menu)
+}
+
+func (d *desktop) choose(e trayEntry) {
+	switch e.kind {
+	case trayOpen:
+		d.ShowWindow()
+	case trayAllow:
+		d.shell.Ask("allow", e.workspace)
+	case trayForbid:
+		d.shell.Ask("forbid", e.workspace)
+	case trayStop:
+		d.shell.Ask("stop", "")
+	case trayQuit:
+		d.shell.Quit()
+	}
+}
+
+const (
+	trayText = iota
+	trayLine
+	trayAllow
+	trayForbid
+	trayOpen
+	trayStop
+	trayQuit
+)
+
+type trayEntry struct {
+	kind             int
+	label, workspace string
+}
+
+func trayMenu(state shell.State) []trayEntry {
+	var menu []trayEntry
+	if c := state.Computer; c != nil {
+		// In the order of the tabs, one line for each workspace that has terminals here.
+		for _, w := range state.Workspaces {
+			n := 0
+			for _, t := range c.Sessions {
+				if t.Running && t.Workspace == w.ID {
+					n++
+				}
+			}
+			if n > 0 {
+				menu = append(menu, trayEntry{kind: trayText, label: fmt.Sprintf("%d sesi AI dari %s di komputer ini", n, w.Name)})
+			}
+		}
+		allowed := map[string]bool{}
+		for _, l := range c.Links {
+			allowed[l.Workspace] = l.Allowed
+		}
+		for _, w := range state.Workspaces {
+			if w.Host == "" {
+				continue
+			}
+			kind := trayAllow
+			if allowed[w.ID] {
+				kind = trayForbid
+			}
+			menu = append(menu, trayEntry{kind: kind, label: "Izinkan " + w.Name, workspace: w.ID})
+		}
+		if len(menu) > 0 {
+			menu = append(menu, trayEntry{kind: trayLine})
+		}
+	}
+	menu = append(menu, trayEntry{kind: trayOpen, label: "Buka Jentera"})
+	if state.Computer.Running() > 0 {
+		menu = append(menu, trayEntry{kind: trayStop, label: "Hentikan semua sesi di komputer ini"})
+	}
+	return append(menu, trayEntry{kind: trayLine}, trayEntry{kind: trayQuit, label: "Keluar dari aplikasi"})
 }

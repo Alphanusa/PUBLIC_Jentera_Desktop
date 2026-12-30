@@ -3,10 +3,9 @@
 	import crop_square from '@material-symbols/svg-300/sharp/crop_square.svg?raw';
 	import filter_none from '@material-symbols/svg-300/sharp/filter_none.svg?raw';
 	import minimize from '@material-symbols/svg-300/sharp/minimize.svg?raw';
-	import open_in_new from '@material-symbols/svg-300/sharp/open_in_new.svg?raw';
-	import cloud_off from '@material-symbols/svg-300/sharp/cloud_off.svg?raw';
+	import stop from '@material-symbols/svg-300/sharp/stop.svg?raw';
 
-	const glyphs = { crop_square, filter_none, minimize, open_in_new, cloud_off };
+	const glyphs = { crop_square, filter_none, minimize, stop };
 </script>
 
 <script lang="ts">

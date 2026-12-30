@@ -19,3 +19,4 @@ graphify-out/
 /ui/node_modules/
 /ui/test-results/
 *.syso
+/build/agent/

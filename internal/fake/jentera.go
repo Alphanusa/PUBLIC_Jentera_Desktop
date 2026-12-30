@@ -30,6 +30,7 @@ type Jentera struct {
 	state     string
 	tokens    map[string]bool
 	approvals []map[string]any
+	servers   []Server
 	sockets   map[*websocket.Conn]bool
 	// Confirmed counts the confirmations that arrived with the right code.
 	Confirmed int
@@ -85,6 +86,37 @@ func New(t testing.TB) *Jentera {
 	}
 	mux.HandleFunc("GET /v1/auth/me", signedIn(func(w http.ResponseWriter, _ *http.Request) {
 		data(w, map[string]any{"id": "u1", "name": "Dewi", "email": "dewi@contoh.id", "permissions": []string{"admin"}})
+	}))
+	mux.HandleFunc("GET /v1/servers", signedIn(func(w http.ResponseWriter, _ *http.Request) {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		data(w, append([]Server{}, j.servers...))
+	}))
+	mux.HandleFunc("GET /v1/servers/{id}", signedIn(func(w http.ResponseWriter, r *http.Request) {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		for _, one := range j.servers {
+			if one.ID == r.PathValue("id") {
+				data(w, one)
+				return
+			}
+		}
+		fail(w, 404, "not_found", nil)
+	}))
+	mux.HandleFunc("PATCH /v1/servers/{id}", signedIn(func(w http.ResponseWriter, r *http.Request) {
+		var in Server
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		for _, one := range j.Servers() {
+			switch {
+			case one.ID != r.PathValue("id") && one.Name == in.Name:
+				fail(w, 409, "name_taken", nil)
+				return
+			case one.ID == r.PathValue("id"):
+				one.Name, one.Description = in.Name, in.Description
+				defer j.SetServer(one)
+			}
+		}
+		data(w, nil)
 	}))
 	mux.HandleFunc("GET /v1/seen", signedIn(func(w http.ResponseWriter, r *http.Request) {
 		j.mu.Lock()
@@ -178,6 +210,39 @@ func (j *Jentera) set(a map[string]any) {
 		j.approvals = append(kept, a)
 	}
 	raw, _ := json.Marshal(map[string]any{"type": "approval.updated", "data": a})
+	for c := range j.sockets {
+		_ = c.Write(context.Background(), websocket.MessageText, raw)
+	}
+}
+
+// Server is a server or computer.
+type Server struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Platform    string `json:"platform"`
+	Status      string `json:"status"`
+}
+
+// Servers returns the servers and computers.
+func (j *Jentera) Servers() []Server {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return append([]Server{}, j.servers...)
+}
+
+// SetServer adds or changes a server and tells it to everyone who listens.
+func (j *Jentera) SetServer(one Server) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	kept := []Server{one}
+	for _, o := range j.servers {
+		if o.ID != one.ID {
+			kept = append(kept, o)
+		}
+	}
+	j.servers = kept
+	raw, _ := json.Marshal(map[string]any{"type": "server.updated", "data": one})
 	for c := range j.sockets {
 		_ = c.Write(context.Background(), websocket.MessageText, raw)
 	}

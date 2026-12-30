@@ -26,7 +26,7 @@ type Native interface {
 	OpenBrowser(address string) error
 	// ShowWindow brings the window to the front, also out of the tray.
 	ShowWindow()
-	// Window does one of "minimise", "maximise", and "close".
+	// Window does one of "minimise", "maximise", "close", and "quit", which ends the app.
 	Window(action string)
 	// Focused reports whether the user is looking at the window.
 	Focused() bool
@@ -50,7 +50,14 @@ type Options struct {
 	// Local reaches the Jentera inside this app, and LocalProblem says why there is none.
 	Local        http.RoundTripper
 	LocalProblem string
-	Device       string
+	// Agent is nil where this computer can not be controlled, and AgentProblem says what
+	// keeps it from working. Computer is the name of this computer.
+	Agent        Agent
+	AgentProblem string
+	Computer     string
+	// Releases is the address that says which version is the newest.
+	Releases string
+	Device   string
 	// System is the name of the operating system, as in runtime.GOOS.
 	System  string
 	Version string
@@ -74,6 +81,12 @@ type Shell struct {
 	listeners map[chan struct{}]bool
 	orders    map[chan struct{}][]Order
 	onChange  []func(State)
+
+	// names are the present names of servers, by id. This computer is one of them.
+	names map[string]string
+
+	done        chan struct{}
+	unsubscribe func()
 }
 
 // adding is a workspace that is not kept until its first login.
@@ -89,6 +102,7 @@ func Start(o Options) (*Shell, error) {
 	s := &Shell{
 		o: o, guard: gateway.NewGuard(), transport: transport, active: workspace.LocalID,
 		gates: map[string]*gateway.Gateway{}, listeners: map[chan struct{}]bool{}, orders: map[chan struct{}][]Order{},
+		names: map[string]string{}, done: make(chan struct{}),
 	}
 	var err error
 	if s.listener, s.port, err = gateway.Listen(o.Store.ShellPort()); err != nil {
@@ -115,6 +129,7 @@ func Start(o Options) (*Shell, error) {
 			}
 		}
 	}
+	s.followAgent()
 	s.server = &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: slog.NewLogLogger(o.Log.Handler(), slog.LevelDebug)}
 	go func() { _ = s.server.Serve(s.listener) }()
 	return s, nil
@@ -126,6 +141,10 @@ func (s *Shell) Close() {
 		_ = s.server.Close()
 	}
 	_ = s.listener.Close()
+	if s.unsubscribe != nil {
+		s.unsubscribe()
+	}
+	close(s.done)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, gate := range s.gates {
@@ -153,6 +172,7 @@ func (s *Shell) gate(w workspace.Workspace) (*gateway.Gateway, error) {
 		Changed:     func() { s.changed(w.ID) },
 		Returned:    s.o.Native.ShowWindow,
 		Asked:       func(list []gateway.Approval) { s.notify(w.ID, list) },
+		Servers:     s.named,
 		Log:         s.o.Log,
 	}
 	if w.ID == workspace.LocalID {
@@ -313,9 +333,11 @@ func (s *Shell) Rename(id, name string) error {
 
 // Remove signs out and forgets the workspace. Its data stays at its server.
 func (s *Shell) Remove(ctx context.Context, id string) error {
+	w, _ := s.o.Store.Get(id)
 	if err := s.o.Store.Remove(id); err != nil {
 		return err
 	}
+	s.forget(w)
 	s.mu.Lock()
 	gate := s.gates[id]
 	delete(s.gates, id)
@@ -345,6 +367,7 @@ func (s *Shell) gateOf(id string) (*gateway.Gateway, error) {
 func (s *Shell) Activate(id string) error {
 	s.mu.Lock()
 	_, ok := s.gates[id]
+	ok = ok || id == SettingsTab || id == ComputerTab && s.o.Agent != nil
 	if ok {
 		s.active = id
 	}
@@ -364,6 +387,28 @@ func (s *Shell) Open(id, path string) {
 	s.o.Native.ShowWindow()
 }
 
+// Ask shows the window with a question: "allow" or "forbid" a workspace, "stop" all
+// terminals on this computer, or "quit".
+func (s *Shell) Ask(dialog, id string) {
+	if dialog != "quit" {
+		_ = s.Activate(ComputerTab)
+	}
+	s.order(Order{Workspace: id, Dialog: dialog})
+	s.o.Native.ShowWindow()
+}
+
+// Quit ends the app, after a question when that stops terminals on this computer.
+func (s *Shell) Quit() {
+	if s.State().Computer.Running() > 0 {
+		s.Ask("quit", "")
+		return
+	}
+	s.o.Native.Window("quit")
+}
+
+// Closed says what closing the window does: keep the app in the tray, or quit.
+func (s *Shell) Closed() (keep bool) { return s.o.Store.Settings().KeepRunning }
+
 // SetMaximised tells the bar which button to show.
 func (s *Shell) SetMaximised(on bool) {
 	s.mu.Lock()
@@ -376,14 +421,14 @@ func (s *Shell) SetMaximised(on bool) {
 }
 
 // SetSettings changes the app's settings.
-func (s *Shell) SetSettings(notifications, autostart bool) error {
+func (s *Shell) SetSettings(v Settings) error {
 	settings := s.o.Store.Settings()
-	settings.Notifications = notifications
+	settings.Notifications, settings.KeepRunning = v.Notifications, v.KeepRunning
 	if err := s.o.Store.SetSettings(settings); err != nil {
 		return err
 	}
-	if autostart != s.o.Native.Autostart() {
-		if err := s.o.Native.SetAutostart(autostart); err != nil {
+	if v.Autostart != s.o.Native.Autostart() {
+		if err := s.o.Native.SetAutostart(v.Autostart); err != nil {
 			s.o.Log.Error("changing autostart failed", "error", err)
 			return errors.New("Pengaturan buka otomatis tidak bisa diubah di komputer ini")
 		}

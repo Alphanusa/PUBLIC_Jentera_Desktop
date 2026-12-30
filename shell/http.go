@@ -3,31 +3,38 @@ package shell
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/alphanusa/public_jentera_desktop/gateway"
 )
 
 // State is everything that the bar shows.
 type State struct {
-	Workspaces []View   `json:"workspaces"`
-	Adding     *View    `json:"adding"`
-	Active     string   `json:"active"`
-	Theme      string   `json:"theme"`
-	Maximised  bool     `json:"maximised"`
-	System     string   `json:"system"`
-	Version    string   `json:"version"`
-	Settings   Settings `json:"settings"`
+	Workspaces []View `json:"workspaces"`
+	Adding     *View  `json:"adding"`
+	// Computer is null where this computer can not be controlled.
+	Computer *Computer `json:"computer"`
+	// Active is the id of a workspace, ComputerTab, or SettingsTab.
+	Active    string   `json:"active"`
+	Theme     string   `json:"theme"`
+	Maximised bool     `json:"maximised"`
+	System    string   `json:"system"`
+	Version   string   `json:"version"`
+	Settings  Settings `json:"settings"`
 }
 
 // Settings are the choices about the app itself.
 type Settings struct {
 	Notifications bool `json:"notifications"`
 	Autostart     bool `json:"autostart"`
+	KeepRunning   bool `json:"keep_running"`
 }
 
 // View is one workspace on the bar.
@@ -42,10 +49,11 @@ type View struct {
 	gateway.State
 }
 
-// Order makes the bar show a page of a workspace.
+// Order makes the bar show a page of a workspace, or a question about it (see Ask).
 type Order struct {
 	Workspace string `json:"workspace"`
 	Path      string `json:"path"`
+	Dialog    string `json:"dialog"`
 }
 
 // State returns what the bar shows now.
@@ -53,9 +61,10 @@ func (s *Shell) State() State {
 	stored := s.o.Store.Settings()
 	state := State{
 		Theme: stored.Theme, System: s.o.System, Version: s.o.Version,
-		Settings: Settings{Notifications: stored.Notifications, Autostart: s.o.Native.Autostart()},
+		Settings: Settings{Notifications: stored.Notifications, Autostart: s.o.Native.Autostart(), KeepRunning: stored.KeepRunning},
 	}
 	list := s.o.Store.List()
+	state.Computer = s.computer(list)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	state.Active, state.Maximised = s.active, s.maximised
@@ -173,9 +182,21 @@ func (s *Shell) handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		in, ok := body[Settings](w, r)
 		if ok {
-			reply(w, s.SetSettings(in.Notifications, in.Autostart))
+			reply(w, s.SetSettings(in))
 		}
 	})
+	mux.HandleFunc("POST /api/update", func(w http.ResponseWriter, r *http.Request) {
+		found, err := s.CheckUpdate(r.Context())
+		if err != nil {
+			reply(w, err)
+			return
+		}
+		gateway.WriteJSON(w, http.StatusOK, found)
+	})
+	mux.HandleFunc("POST /api/update/open", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.openUpdate())
+	})
+	s.computerRoutes(mux)
 	files := http.FileServerFS(s.o.Bar)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -226,7 +247,7 @@ func (s *Shell) serveEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, o := range orders {
-			if err := send(w, "open", o); err != nil {
+			if err := send(w, "order", o); err != nil {
 				return
 			}
 		}
@@ -260,11 +281,31 @@ func body[T any](w http.ResponseWriter, r *http.Request) (in T, ok bool) {
 }
 
 func reply(w http.ResponseWriter, err error) {
+	var taken nameTaken
+	if errors.As(err, &taken) {
+		gateway.WriteJSON(w, http.StatusConflict, map[string]any{"error": "name_taken", "message": err.Error(), "replaceable": taken.replaceable})
+		return
+	}
+	for known, code := range map[error]string{
+		gateway.ErrUnreachable: "unreachable", gateway.ErrNotJentera: "not_jentera", gateway.ErrAppOld: "app_old", gateway.ErrServerOld: "server_old",
+	} {
+		if errors.Is(err, known) {
+			gateway.WriteError(w, http.StatusBadGateway, code, known.Error())
+			return
+		}
+	}
 	if err != nil {
-		gateway.WriteError(w, http.StatusBadRequest, "failed", err.Error())
+		gateway.WriteError(w, http.StatusBadRequest, "failed", Sentence(err))
 		return
 	}
 	gateway.WriteJSON(w, http.StatusOK, map[string]string{"message": "ok"})
+}
+
+// Sentence starts with a capital, which Go's errors do not.
+func Sentence(err error) string {
+	text := err.Error()
+	r, n := utf8.DecodeRuneInString(text)
+	return string(unicode.ToUpper(r)) + text[n:]
 }
 
 // recorder collects an answer that no server sends.

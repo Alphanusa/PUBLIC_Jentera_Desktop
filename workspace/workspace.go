@@ -37,6 +37,8 @@ type Workspace struct {
 // Settings belong to the app, not to a workspace.
 type Settings struct {
 	Notifications bool `json:"notifications"`
+	// KeepRunning leaves the app in the tray when its window closes.
+	KeepRunning bool `json:"keep_running"`
 	// Theme is "system", "light", or "dark", for every workspace.
 	Theme string `json:"theme"`
 }
@@ -56,7 +58,7 @@ type Store struct {
 
 // Open reads the file, or starts with only the Local workspace when there is none.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, data: file{Settings: Settings{Notifications: true, Theme: "system"}}}
+	s := &Store{path: path, data: file{Settings: Settings{Notifications: true, KeepRunning: true, Theme: "system"}}}
 	raw, err := os.ReadFile(path)
 	if err == nil {
 		err = json.Unmarshal(raw, &s.data)
