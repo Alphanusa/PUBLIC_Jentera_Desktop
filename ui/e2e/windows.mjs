@@ -49,7 +49,12 @@ async function tray() {
 	await page.getByRole('button', { name: 'Kecilkan' }).click();
 	await fetch(`${address}/uji/izin/satu`, { method: 'POST' });
 	await wait(4000);
+	// Windows Server does not disturb, so they only show up in the list.
+	powershell('tray', 'notifications');
+	await wait(3000);
 	screen('8-notifikasi');
+	powershell('tray', 'notifications');
+	await wait(1000);
 
 	step(`ikon tray: ${powershell('tray', 'right')}`);
 	await wait(1500);

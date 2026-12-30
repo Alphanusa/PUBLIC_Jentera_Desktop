@@ -1,5 +1,5 @@
-# Clicks the tray icon of Jentera, which Windows may keep behind the arrow: tray.ps1 left|right
-param([Parameter(Mandatory)][ValidateSet('left', 'right')][string]$Button)
+# Clicks the tray icon of Jentera, or opens the notifications: tray.ps1 left|right|notifications
+param([Parameter(Mandatory)][ValidateSet('left', 'right', 'notifications')][string]$What)
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System;
@@ -35,21 +35,25 @@ public static class Tray {
         mouse_event(right ? 8u : 2u, 0, 0, 0, UIntPtr.Zero);
         mouse_event(right ? 16u : 4u, 0, 0, 0, UIntPtr.Zero);
     }
-    // OpenHidden presses Windows+B, which selects the arrow, and then Enter.
-    public static void OpenHidden() {
-        keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x42, 0, 0, UIntPtr.Zero);
-        keybd_event(0x42, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
-        System.Threading.Thread.Sleep(700);
-        keybd_event(0x0D, 0, 0, UIntPtr.Zero); keybd_event(0x0D, 0, 2, UIntPtr.Zero);
-        System.Threading.Thread.Sleep(1200);
+    // Notifications presses Windows+N.
+    public static void Notifications() {
+        keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x4E, 0, 0, UIntPtr.Zero);
+        keybd_event(0x4E, 0, 2, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero);
     }
 }
 '@
+if ($What -eq 'notifications') { [Tray]::Notifications(); return }
 $app = (Get-Process Jentera)[0].Id
-$rect = New-Object Tray+Rect
-if (-not [Tray]::Find($app, [ref]$rect)) { throw 'tidak ada ikon di tray' }
-[Tray]::OpenHidden()
-[void][Tray]::Find($app, [ref]$rect)
-$x = [int](($rect.Left + $rect.Right) / 2); $y = [int](($rect.Top + $rect.Bottom) / 2)
-[Tray]::Click($x, $y, $Button -eq 'right')
-"$x,$y"
+function Middle {
+    $rect = New-Object Tray+Rect
+    if (-not [Tray]::Find($app, [ref]$rect)) { throw 'tidak ada ikon di tray' }
+    [int](($rect.Left + $rect.Right) / 2)
+    [int](($rect.Top + $rect.Bottom) / 2)
+}
+# Of an icon that Windows hides, this is the place of the arrow.
+$x, $y = Middle
+[Tray]::Click($x, $y, $false)
+Start-Sleep 2
+$x2, $y2 = Middle
+if ("$x,$y" -ne "$x2,$y2") { [Tray]::Click($x2, $y2, $What -eq 'right') }
+"$x,$y lalu $x2,$y2"
