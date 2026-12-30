@@ -1,4 +1,75 @@
-# Vibe Code Starter Pack
+# Jentera Desktop
+
+Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.io/) v3. Windows didahulukan. Linux dan macOS menyusul.
+
+- **Workspace Lokal** langsung terbuka tanpa login dan tanpa server Jentera. Datanya hanya ada di komputer ini.
+- **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login, data, dan tab sendiri.
+- **Komputer ini**: pilih workspace mana yang boleh membuka terminal di komputer ini, lihat sesinya, ambil alih, atau hentikan. Awalnya semua mati.
+- **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI meminta izin.
+
+## Memasang di Windows
+
+1. Jalankan `Jentera-<versi>-setup.exe`. Windows 10 atau 11, 64-bit. Pemasangan butuh hak administrator.
+2. Pemasang belum ditandatangani, jadi SmartScreen bisa muncul. Klik **More info**, lalu **Run anyway**.
+3. Buka **Jentera** dari menu Start.
+
+Aplikasi dipasang di `C:\Program Files\Jentera`, supaya AI yang memakai akunmu tidak bisa mengganti programnya. Buka aplikasinya secara biasa, bukan sebagai Administrator, karena izin "Komputer ini" sengaja menolak itu.
+
+Menghapus aplikasi tidak menghapus datamu. Untuk menghapusnya juga, hapus folder `%LOCALAPPDATA%\Jentera` dan entri `Jentera` di Credential Manager.
+
+## Tempat data
+
+| Data | Tempat |
+|---|---|
+| Daftar workspace dan pengaturan | `workspace.json` |
+| Workspace Lokal (server, sesi, audit) | `lokal/jentera.db`, SQLite |
+| Workspace yang mengenal komputer ini | `komputer/pc.json` |
+| Catatan aplikasi | `jentera.log` |
+| Login, kunci komputer, dan kunci workspace Lokal | Credential Manager (Windows), Keychain (macOS), Secret Service (Linux) |
+
+Foldernya `%LOCALAPPDATA%\Jentera` di Windows, `~/.local/share/jentera` di Linux, dan `~/Library/Application Support/Jentera` di macOS. `JENTERA_DATA` menggantinya.
+
+SSH key server di workspace Lokal tersimpan di `jentera.db`, dienkripsi dengan kunci dari penyimpanan aman sistem.
+
+## Susunan kode
+
+| Folder | Isi |
+|---|---|
+| `main.go`, `desktop.go`, `parts.go` | Jendela, tray, notifikasi, dan penyambung semua bagian |
+| `shell/` | Isi aplikasi di luar workspace: tab, "Komputer ini", pengaturan, pembaruan |
+| `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server |
+| `workspace/`, `secret/` | Daftar workspace dan penyimpanan rahasia |
+| `ui/` | Tampilan bar, "Komputer ini", dan pengaturan (Svelte). Teks statusnya di `ui/src/computer/texts.ts` |
+| `frontend/` | Submodule [PUBLIC_Jentera_FE](https://github.com/Alphanusa/PUBLIC_Jentera_FE), dipakai apa adanya |
+| `headless.go` | Aplikasi tanpa jendela, untuk tes layar |
+
+Mesin workspace Lokal datang dari package `local` di [PUBLIC_Jentera_BE](https://github.com/Alphanusa/PUBLIC_Jentera_BE), dan kendali komputer dari package `windows/agent` di [PUBLIC_Jentera_Agent](https://github.com/Alphanusa/PUBLIC_Jentera_Agent). Kodenya tidak disalin ke sini.
+
+## Mengembangkan
+
+Butuh Go 1.27, Node.js 22, dan NSIS untuk pemasang Windows. Semua build bisa dari Linux.
+
+```bash
+git clone --recurse-submodules https://github.com/Alphanusa/PUBLIC_Jentera_Desktop
+VERSION=1.0.0 scripts/build windows   # dist/Jentera-1.0.0-setup.exe
+scripts/build linux                   # butuh GTK 4 dan WebKitGTK 6.0
+scripts/build macos
+```
+
+Repo Jentera bersifat privat, jadi `git` harus sudah login ke GitHub.
+
+```bash
+scripts/build prepare                 # sekali, sebelum go test
+go test -race ./...
+
+# Tes layar dengan backend sungguhan. Yang pertama dijalankan di repo backend.
+PUBLIC_URL=http://localhost:8080 make mock
+npm --prefix ui run e2e
+```
+
+"Komputer ini" hanya tampil di Windows. Di Linux, `JENTERA_TEST_KOMPUTER=1` menampilkannya untuk tes.
+
+## Vibe Code Starter Pack
 
 Folder `.claude/` siap pakai untuk Claude Code. Isinya membuat Claude:
 
@@ -10,7 +81,7 @@ Folder `.claude/` siap pakai untuk Claude Code. Isinya membuat Claude:
 
 Semua skill dan script sudah ditanam di repo ini. Tidak perlu install plugin. Ketiga skill pertama otomatis aktif di setiap sesi, dan Claude selalu menjawab dalam Bahasa Indonesia.
 
-## Isi
+### Isi
 
 | Path | Isi |
 |---|---|
@@ -24,7 +95,7 @@ Semua skill dan script sudah ditanam di repo ini. Tidak perlu install plugin. Ke
 | `scripts/sync-skills`, `scripts/sources.txt` | Update skill dari repo aslinya |
 | `SOURCES.md` | Versi tiap sumber yang sedang ditanam |
 
-## Syarat di laptop
+### Syarat di laptop
 
 | Program | Dipakai untuk | Kalau tidak ada |
 |---|---|---|
@@ -33,7 +104,7 @@ Semua skill dan script sudah ditanam di repo ini. Tidak perlu install plugin. Ke
 | jq | read-once | Penahan baca ulang mati diam-diam |
 | Python 3.10+ dan pipx | graphify | Peta repo tidak tersedia |
 
-## Pasang sekali per laptop
+### Pasang sekali per laptop
 
 ```bash
 # graphify (versi harus sama dengan SOURCES.md)
@@ -47,7 +118,7 @@ sudo apt install jq        # Ubuntu/Debian
 
 Belum punya pipx? macOS: `brew install pipx`. Ubuntu: `sudo apt install pipx`. Windows: `python -m pip install --user pipx` lalu `python -m pipx ensurepath`.
 
-## Pasang ke project
+### Pasang ke project
 
 **Project baru:** buat repo dari starter pack ini. Di GitHub, buka repo ini lalu klik **Use this template**. Kalau tombolnya belum ada, owner repo bisa menyalakannya di Settings → General → Template repository.
 
@@ -61,7 +132,7 @@ Kalau project sudah punya `.claude/settings.json`, gabungkan isinya. Jangan diti
 
 Buka Claude Code di project itu, lalu setujui saat diminta mempercayai folder. Ketik `/hooks` untuk memastikan hook sudah terdaftar.
 
-## Pemakaian sehari-hari
+### Pemakaian sehari-hari
 
 | Ketik | Hasil |
 |---|---|
@@ -80,7 +151,7 @@ Buka Claude Code di project itu, lalu setujui saat diminta mempercayai folder. K
 
 Di sesi baru setelah `stop ...`, skill otomatis aktif lagi.
 
-## graphify
+### graphify
 
 Paling terasa manfaatnya di repo besar (sekitar 100 file atau lebih) yang dikerjakan berkali-kali. Di project kecil boleh dilewati.
 
@@ -90,7 +161,7 @@ Paling terasa manfaatnya di repo besar (sekitar 100 file atau lebih) yang dikerj
 
 Folder `graphify-out/` tidak di-commit. Tiap laptop membangun petanya sendiri, jadi tidak ada konflik merge. Lihat komentar di `.gitignore` kalau repo kalian banyak dokumen.
 
-## Cara kerja
+### Cara kerja
 
 | Kapan | Hook | Fungsi |
 |---|---|---|
@@ -104,7 +175,7 @@ Folder `graphify-out/` tidak di-commit. Tiap laptop membangun petanya sendiri, j
 | Setelah compact | `read-once-hooks/compact.sh` | Mengosongkan catatan baca, karena isi file sudah hilang dari context |
 | Sesi selesai | `caveman-stats.js --record` | Mencatat statistik token |
 
-## Update skill
+### Update skill
 
 1. Ubah versi di `scripts/sources.txt`. Pakai tag, branch, atau commit SHA.
 2. Jalankan `bash scripts/sync-skills`. Hanya butuh bash dan git.
@@ -113,7 +184,7 @@ Folder `graphify-out/` tidak di-commit. Tiap laptop membangun petanya sendiri, j
 
 Script hanya menghapus dan menulis ulang path yang tercatat di `.claude/.vendored`, jadi file milik project sendiri di `.claude/` aman.
 
-## Catatan
+### Catatan
 
 - **Statusline:** di sesi pertama, caveman dan ponytail masing-masing menawarkan badge statusline. Claude Code hanya bisa memakai satu statusline, jadi pilih salah satu atau tolak dua-duanya. Tawarannya tidak diulang.
 - **Yang sengaja tidak ditanam:** skill caveman untuk Caveman Cloud (`caveman-setup`, `caveman-discover`, `caveman-learn`, `caveman-manage`, `caveman-optimize`, `caveman-evidence-review`). Semuanya butuh layanan berbayar, dan `caveman-setup` mengalihkan request LLM repo ke gateway mereka. Hook always-on bawaan i-have-adhd juga tidak dipakai, karena perannya sudah diambil `session-start.sh`.

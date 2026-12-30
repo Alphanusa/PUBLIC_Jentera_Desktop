@@ -1,0 +1,21 @@
+{
+	"name": "jentera-desktop-bar",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vite build",
+		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@material-symbols/svg-300": "^0.51.0",
+		"@playwright/test": "^1.63.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@types/node": "^22.20.8",
+		"svelte": "^5.64.0",
+		"svelte-check": "^4.8.2",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.6"
+	}
+}

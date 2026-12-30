@@ -1,0 +1,61 @@
+//go:build headless
+
+// The app without a window, a tray, or the system's secret storage, for tests that drive
+// its pages with a browser: go build -tags headless. It prints the address of the window,
+// and the addresses that the app would open in the browser, one per line. Lines on its
+// input do what the tray does: "tanya <dialog> [workspace]" or "keluar".
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+
+	"github.com/alphanusa/public_jentera_desktop/internal/fake"
+	"github.com/alphanusa/public_jentera_desktop/shell"
+)
+
+type headless struct {
+	autostart bool
+	quit      chan struct{}
+}
+
+func (*headless) OpenBrowser(address string) error { fmt.Println("browser", address); return nil }
+func (*headless) ShowWindow()                      { fmt.Println("jendela") }
+func (*headless) Focused() bool                    { return false }
+func (*headless) Notify(n shell.Notification)      { fmt.Println("notifikasi", n.Title) }
+func (h *headless) Autostart() bool                { return h.autostart }
+func (h *headless) SetAutostart(on bool) error     { h.autostart = on; return nil }
+func (h *headless) Window(action string) {
+	fmt.Println("tombol", action)
+	if action == "quit" {
+		close(h.quit)
+	}
+}
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	slog.SetDefault(log)
+	h := &headless{quit: make(chan struct{})}
+	running, stop, err := start(os.Getenv("JENTERA_DATA"), h, &fake.Secrets{}, log)
+	if err != nil {
+		log.Error("Jentera did not start", "error", err)
+		os.Exit(1)
+	}
+	defer stop()
+	fmt.Println("alamat", running.Address())
+	go func() {
+		input := bufio.NewScanner(os.Stdin)
+		for input.Scan() {
+			switch words := append(strings.Fields(input.Text()), "", "", ""); words[0] {
+			case "tanya":
+				running.Ask(words[1], words[2])
+			case "keluar":
+				running.Quit()
+			}
+		}
+	}()
+	<-h.quit
+}

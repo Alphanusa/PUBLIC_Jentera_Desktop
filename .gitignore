@@ -12,3 +12,11 @@ graphify-out/
 # !graphify-out/cache/
 # graphify-out/cache/*
 # !graphify-out/cache/semantic*/
+
+# Hasil build
+/dist/
+/ui/dist/
+/ui/node_modules/
+/ui/test-results/
+*.syso
+/build/agent/
