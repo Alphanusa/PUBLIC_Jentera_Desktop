@@ -61,6 +61,17 @@ jobs:
       - name: Pasang dan pakai
         shell: pwsh
         run: build/windows/try.ps1 -Setup dist/Jentera-0.0.1-setup.exe -Shots dist/shots
+      - name: SEMENTARA, gambar di log
+        if: always()
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem dist/shots/*.png | ForEach-Object {
+            $m = New-Object IO.MemoryStream
+            [Drawing.Image]::FromFile($_.FullName).Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            $b = [Convert]::ToBase64String($m.ToArray())
+            for ($i = 0; $i -lt $b.Length; $i += 8000) { "GAMBAR $($_.BaseName) $($b.Substring($i, [Math]::Min(8000, $b.Length - $i)))" }
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -80,4 +91,5 @@ jobs:
       - shell: bash
         run: scripts/build without-local
       # The rest needs the built screens.
-      - run: go test -modfile=dist/without-local.mod ./gateway ./secret ./shell ./workspace
+      - shell: bash
+        run: go test -modfile=dist/without-local.mod ./gateway ./secret ./shell ./workspace

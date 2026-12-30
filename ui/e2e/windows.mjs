@@ -14,7 +14,8 @@ const step = (text) => console.log(new Date().toISOString().slice(11, 19), text)
 let browser;
 for (let i = 0; i < 60 && !browser; i++) browser = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => wait(1000));
 if (!browser) throw new Error('the window did not open');
-const page = browser.contexts()[0].pages()[0];
+const context = browser.contexts()[0];
+const page = context.pages()[0] ?? (await context.waitForEvent('page'));
 page.setDefaultTimeout(30_000);
 page.on('pageerror', (e) => step(`PAGEERROR ${e.stack}`));
 step(`WebView2 ${browser.version()}`);

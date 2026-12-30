@@ -44,7 +44,7 @@ try {
     if ((Install $Setup) -ne 2) { throw 'pemasangan ulang seharusnya ditolak saat aplikasi berjalan' }
 } finally {
     powershell -NoProfile -File "$PSScriptRoot\shot.ps1" "$Shots\akhir.png"
-    Get-Process | Where-Object { $_.Path -like '*Jentera*' -or $_.Name -like 'msedge*' } | Format-Table Id, Name, SI, Path | Out-String
+    Get-Process | Where-Object { $_.Path -like '*Jentera*' -or $_.Name -in 'msedge', 'explorer' } | Format-Table Id, Name, SI, Path | Out-String
     '--- server tiruan'; Get-Content "$work\jentera.txt", "$work\jentera-err.txt"
     '--- aplikasi'; Get-Content C:\Users\uji\AppData\Local\Jentera\jentera.log -ErrorAction SilentlyContinue
     Get-Process Jentera -ErrorAction SilentlyContinue | Stop-Process -Force
