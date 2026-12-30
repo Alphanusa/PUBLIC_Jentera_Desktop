@@ -1,13 +1,18 @@
 // The pretend Jentera as a program, for a test of the installed app: it opens a terminal
-// on every computer that connects, and types what its arguments say.
+// on every computer that connects, and types what its arguments say. With JENTERA_DATA it
+// also repeats what AI apps say to the app that keeps its data there.
 package main
 
 import (
+	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
 	"time"
 
 	"github.com/alphanusa/public_jentera_desktop/internal/fake"
+	"github.com/alphanusa/public_jentera_desktop/stdio"
 )
 
 func main() {
@@ -29,6 +34,15 @@ func main() {
 			}
 		}
 	})
+	if dir := os.Getenv("JENTERA_DATA"); dir != "" {
+		repeat := func(_ context.Context, app io.ReadWriteCloser) error {
+			_, err := io.Copy(app, app)
+			return err
+		}
+		if _, err := stdio.Serve(dir, repeat, slog.Default()); err != nil {
+			fmt.Println("gagal menunggu aplikasi AI:", err)
+		}
+	}
 	fmt.Println("alamat", j.URL)
 	select {}
 }

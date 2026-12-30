@@ -30,7 +30,10 @@ if (-not (Test-Path $app)) { throw 'aplikasi tidak terpasang' }
 
 $work = New-Item -ItemType Directory -Force "$env:PUBLIC\uji"
 icacls $work /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
+$mcp = (New-Item -ItemType Directory -Force "$env:TEMP\jentera-mcp").FullName
+$env:JENTERA_DATA = $mcp
 $jentera = Start-Process "$root\dist\fake.exe" 'Get-ChildItem' -PassThru -RedirectStandardOutput "$work\jentera.txt" -RedirectStandardError "$work\jentera-err.txt"
+Remove-Item Env:JENTERA_DATA
 Set-Content "$work\mulai.cmd" @"
 @set JENTERA_WEBVIEW2_ARGS=--remote-debugging-port=9333 --remote-allow-origins=*
 @start "" "$app"
@@ -38,6 +41,11 @@ Set-Content "$work\mulai.cmd" @"
 Start-Process cmd "/c $work\mulai.cmd" -Credential $user -LoadUserProfile -UseNewEnvironment -WorkingDirectory $work
 
 try {
+    # AI apps start the program for MCP and read what it writes, though it has no console.
+    for ($i = 0; $i -lt 20 -and -not (Select-String -Quiet -Path "$work\jentera.txt" -Pattern '^alamat '); $i++) { Start-Sleep 1 }
+    node "$root\ui\e2e\stdio.mjs" "$app" $mcp $env:TEMP
+    if ($LASTEXITCODE -ne 0) { throw 'percobaan stdio gagal' }
+
     $address = (Select-String -Path "$work\jentera.txt" -Pattern '^alamat (.*)').Matches[0].Groups[1].Value
     node "$root\ui\e2e\windows.mjs" $address "$work" "$Shots"
     if ($LASTEXITCODE -ne 0) { throw 'percobaan gagal' }

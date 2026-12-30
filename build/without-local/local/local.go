@@ -4,15 +4,19 @@
 package local
 
 import (
+	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 )
 
 // Options is what the app passes.
 type Options struct {
-	Dir, Key, Name, User string
-	Agent                fs.FS
+	Dir, Key, Name, User, AppCommand string
+	Agent                            fs.FS
+	Asked                            func(path string)
+	Notify                           func(title, body, path string)
 }
 
 // Jentera never exists.
@@ -22,6 +26,9 @@ type Jentera struct{ http.RoundTripper }
 func Start(Options) (*Jentera, error) {
 	return nil, errors.New("aplikasi ini dibangun tanpa workspace Lokal")
 }
+
+// ServeApp is never called.
+func (*Jentera) ServeApp(context.Context, io.ReadWriteCloser) error { return nil }
 
 // Close is never called.
 func (*Jentera) Close() error { return nil }
