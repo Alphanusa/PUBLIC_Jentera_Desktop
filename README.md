@@ -3,7 +3,7 @@
 Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.io/) v3. Windows didahulukan, Linux sudah bisa dipakai, dan macOS menyusul.
 
 - **Workspace Lokal** langsung terbuka tanpa login dan tanpa server Jentera. Datanya hanya ada di komputer ini.
-- **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login, data, dan tab sendiri.
+- **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login dan data sendiri. Pindahnya lewat pemilih di kiri bawah.
 - **Komputer ini**: pilih workspace mana yang boleh membuka terminal di komputer ini, lihat sesinya, ambil alih, atau hentikan. Awalnya semua mati.
 - **Profil AI**: pilih login Codex dan Claude Code mana yang boleh dipakai tiap workspace di komputer ini, urutannya, dan mana yang harus ditanyakan dulu.
 - **Folder project**: tempat AI menaruh pekerjaannya di komputer ini, satu folder per project. Bawaannya `projects` di folder akunmu. Pilih saat mengizinkan workspace, atau nanti di Pengaturan. Folder lama tidak ikut dipindah, dan AI tetap bisa membuka folder lain milik akunmu.
@@ -80,7 +80,7 @@ SSH key server di workspace Lokal tersimpan di `jentera.db`, dienkripsi dengan k
 | Folder | Isi |
 |---|---|
 | `main.go`, `desktop.go`, `parts.go` | Jendela, tray, notifikasi, dan penyambung semua bagian |
-| `shell/` | Isi aplikasi di luar workspace: tab, "Komputer ini", pengaturan, pembaruan |
+| `shell/` | Isi aplikasi di luar workspace: pemilih workspace, "Komputer ini", pengaturan, pembaruan |
 | `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server |
 | `stdio/` | Menyambungkan aplikasi AI di komputer ini ke workspace Lokal lewat MCP |
 | `workspace/`, `secret/` | Daftar workspace dan penyimpanan rahasia |

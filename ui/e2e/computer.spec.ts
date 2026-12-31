@@ -10,7 +10,7 @@ const shot = (app: App, name: string) => process.env.SHOTS && app.page.screensho
 
 test('a workspace controls this computer only while the user allows it', async ({ app }) => {
 	const { page } = app;
-	const computer = page.getByRole('tab', { name: 'Komputer ini' });
+	const computer = page.getByRole('banner').getByRole('button', { name: 'Komputer ini' });
 	const name = `uji-${Date.now()}`;
 
 	await computer.click();
@@ -87,7 +87,7 @@ test('a workspace controls this computer only while the user allows it', async (
 	await expect.poll(() => existsSync(`${file}-lagi`)).toBe(true);
 	await page.getByRole('button', { name: 'Kembalikan ke Kantor' }).click();
 	await expect(page.getByText('Kamu sedang mengamati')).toBeVisible();
-	await page.getByRole('button', { name: 'Komputer ini' }).click();
+	await page.getByRole('region', { name: 'Build aplikasi Windows' }).getByRole('button', { name: 'Komputer ini' }).click();
 
 	await page.getByRole('button', { name: 'Ubah nama dan deskripsi' }).click();
 	await expect(page.getByRole('textbox', { name: 'Deskripsi' })).toHaveValue('Laptop uji');
@@ -171,7 +171,7 @@ test('a computer that was installed again takes over its old entry', async ({ ap
 	const allow = async (one: App) => {
 		await one.add('Kantor', 'admin');
 		await one.open('Kantor');
-		await one.page.getByRole('tab', { name: 'Komputer ini' }).click();
+		await one.page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 		await one.page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
 		await one.page.getByLabel('Nama komputer').fill(name);
 		await one.page.getByRole('button', { name: 'Izinkan', exact: true }).click();
@@ -205,7 +205,7 @@ test('a computer that was installed again takes over its old entry', async ({ ap
 test('settings of the app', async ({ app }) => {
 	const { page } = app;
 	await app.add('Kantor', 'admin');
-	await page.getByRole('tab', { name: 'Komputer ini' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	await page.getByRole('button', { name: 'Pengaturan aplikasi' }).click();
 	await expect(page.getByText(/^localhost:8080, login sebagai admin/)).toBeVisible();
 	for (const [label, on] of [['Jalan saat komputer menyala', false], ['Tetap jalan di tray saat jendela ditutup', true], ['Beri tahu saat AI minta izin', true]] as const) {
@@ -219,15 +219,17 @@ test('settings of the app', async ({ app }) => {
 	await page.getByRole('button', { name: 'Ubah nama Kantor' }).click();
 	await page.getByRole('textbox', { name: 'Nama workspace' }).fill('Gudang');
 	await page.getByRole('button', { name: 'Simpan' }).click();
-	await expect(page.getByRole('tab', { name: 'Gudang' })).toBeVisible();
+	const gudang = page.getByRole('button', { name: 'Workspace Gudang', exact: true });
+	await expect(gudang).toBeVisible();
 	await page.getByRole('button', { name: 'Hapus Gudang' }).click();
 	await page.getByRole('button', { name: 'Hapus workspace' }).click();
-	await expect(page.getByRole('tab', { name: 'Gudang' })).toBeHidden();
+	await expect(gudang).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Workspace Lokal' })).toBeVisible();
 });
 
 test('an address that can not become a workspace says why', async ({ app }) => {
 	const { page } = app;
-	await page.getByRole('button', { name: 'Tambah workspace' }).click();
+	await app.pick('Tambah workspace');
 	await page.getByRole('textbox', { name: 'Nama workspace' }).fill('Kantor');
 	for (const [address, reason] of [
 		['http://localhost:1', 'Alamat tidak bisa dihubungi'],
@@ -247,7 +249,7 @@ test('an address that can not become a workspace says why', async ({ app }) => {
 	await expect(page.getByText('Login berhasil, tetapi akunmu belum boleh masuk ke Jentera ini.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Pakai akun lain' })).toBeVisible();
 	await page.getByRole('button', { name: 'Batal' }).click();
-	await expect(page.getByRole('tab', { name: 'Kantor' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Workspace Kantor' })).toBeHidden();
 });
 
 async function loginProvider() {
@@ -265,7 +267,7 @@ test('ways around the popup for administrator rights are named first', async ({ 
 		for (const [one, warned] of [[app, false], [risky, true]] as const) {
 			if (one === risky) await one.page.goto(await one.said('alamat'));
 			await one.add('Kantor', 'admin');
-			await one.page.getByRole('tab', { name: 'Komputer ini' }).click();
+			await one.page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 			await one.page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
 			await expect(one.page.getByLabel('Nama komputer')).toBeEnabled();
 			await expect(one.page.getByText('Akunmu bisa sudo tanpa password')).toBeVisible({ visible: warned });
@@ -274,5 +276,93 @@ test('ways around the popup for administrator rights are named first', async ({ 
 	} finally {
 		risky.stop();
 		rmSync(tools, { recursive: true });
+	}
+});
+
+test('the workspace picker', async ({ app }) => {
+	const { page } = app;
+	const list = page.getByRole('menu', { name: 'Workspace' });
+	await app.add('Kantor', 'admin');
+	await app.open('Kantor');
+	const kantor = page.getByRole('button', { name: 'Workspace Kantor', exact: true });
+	const screens = page.frameLocator('[title="Workspace Kantor"]');
+
+	// It lies over the foot of the web app's menu, whose last entry stays in reach.
+	await page.setViewportSize({ width: 1000, height: 420 });
+	const last = screens.getByRole('link', { name: 'Pengaturan', exact: true });
+	await last.scrollIntoViewIfNeeded();
+	const [entry, foot] = [(await last.boundingBox())!, (await kantor.boundingBox())!];
+	expect(entry.y + entry.height).toBeLessThanOrEqual(foot.y);
+	await page.setViewportSize({ width: 1440, height: 900 });
+
+	await kantor.click();
+	await expect(page.getByRole('menuitemradio', { name: 'Kantor' })).toBeChecked();
+	await shot(app, 'pemilih-1-terbuka');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Workspace Lokal' })).toBeVisible();
+	await app.open('Kantor');
+
+	// A click on a page closes the list, also when that page is another document.
+	await kantor.click();
+	await expect(list).toBeVisible();
+	await screens.getByRole('heading', { name: 'Dashboard' }).click();
+	await expect(list).toBeHidden();
+
+	// Dialogs of the web app go over it.
+	await screens.getByRole('button', { name: 'Hentikan semua AI' }).click();
+	await expect(screens.getByRole('dialog')).toBeVisible();
+	await expect(kantor).toHaveAttribute('inert');
+	await shot(app, 'pemilih-2-dialog');
+	await screens.getByRole('button', { name: 'Batal' }).click();
+	await expect(kantor).not.toHaveAttribute('inert');
+
+	// The web app's menu is at the bottom of a narrow window, and the picker goes to the top.
+	await page.setViewportSize({ width: 768, height: 700 });
+	await kantor.click();
+	await expect(page.getByRole('menuitem', { name: 'Tambah workspace' })).toBeInViewport({ ratio: 1 });
+	expect((await kantor.boundingBox())!.y).toBeLessThan(10);
+	await shot(app, 'pemilih-3-sempit');
+	await page.keyboard.press('Escape');
+	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
+	await expect(page.getByRole('button', { name: 'Kembali ke Kantor' })).toBeVisible();
+	await shot(app, 'pemilih-4-sempit-komputer');
+});
+
+test('the workspace picker tells what waits elsewhere', async ({ app }) => {
+	const { page } = app;
+	const state = await page.evaluate(
+		() =>
+			new Promise<{ workspaces: object[]; active: string; theme: string }>((done) => {
+				const events = new EventSource('/api/events');
+				events.addEventListener('state', (e) => { events.close(); done(JSON.parse(e.data)); });
+			})
+	);
+	const server = { ...state.workspaces[0], host: 'jentera.contoh.id', signed_in: true, connected: true };
+	for (const theme of ['dark', 'light']) {
+		await page.route('**/api/events', (route) =>
+			route.fulfill({
+				contentType: 'text/event-stream',
+				body: `event: state\ndata: ${JSON.stringify({
+					...state,
+					theme,
+					workspaces: [
+						...state.workspaces,
+						{ ...server, id: 'a', name: 'Kantor', color: 'teal', pending: 2 },
+						{ ...server, id: 'b', name: 'Pribadi', color: 'blue', signed_in: false },
+						{ ...server, id: 'c', name: 'Gudang', color: 'green', connected: false },
+						{ ...server, id: 'd', name: 'Cabang dengan nama yang panjang sekali', color: 'amber', problem: 'Jentera di workspace ini versi lama.' }
+					]
+				})}\n\n`
+			})
+		);
+		await page.reload();
+		const lokal = page.getByRole('button', { name: 'Workspace Lokal' });
+		await expect(lokal).toHaveAttribute('title', '2 izin menunggu di workspace lain');
+		await lokal.click();
+		for (const name of ['Kantor 2 izin menunggu', 'Pribadi Belum login', 'Gudang Terputus', /^Cabang .* Versi tidak cocok$/]) {
+			await expect(page.getByRole('menuitemradio', { name })).toBeVisible();
+		}
+		await shot(app, `pemilih-5-keadaan-${theme}`);
 	}
 });

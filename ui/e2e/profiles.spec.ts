@@ -27,7 +27,7 @@ test('profiles belong to the computer, and a workspace uses only those it may', 
 	const { page } = app;
 	await app.add('Kantor', 'admin');
 	await app.open('Kantor');
-	await page.getByRole('tab', { name: 'Komputer ini' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	const profiles = page.getByRole('region', { name: 'Profil AI' });
 	const row = (name: string) => profiles.getByRole('listitem').filter({ hasText: name });
 	await expect(row('Claude Code bawaan')).toContainText('Login sebagai pribadi@contoh.id, paket max');

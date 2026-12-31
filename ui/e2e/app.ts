@@ -41,10 +41,16 @@ export class App {
 		rmSync(this.dir, { recursive: true, force: true });
 	}
 
+	/** Chooses from the workspace picker. */
+	async pick(name: string) {
+		await this.page.getByRole('button', { name: /^Workspace / }).click();
+		await this.page.getByRole('menuitemradio', { name }).or(this.page.getByRole('menuitem', { name })).click();
+	}
+
 	/** Adds the pretend Jentera as a workspace, signed in as someone it knows. */
 	async add(name: string, user: string) {
 		const { page } = this;
-		await page.getByRole('button', { name: 'Tambah workspace' }).first().click();
+		await this.pick('Tambah workspace');
 		await page.getByLabel('Alamat Jentera').fill(jentera);
 		await page.getByLabel('Nama workspace').fill(name);
 		await page.getByRole('button', { name: 'Login lewat browser' }).click();
@@ -53,15 +59,15 @@ export class App {
 		const login = await browser.newPage();
 		// Jentera limits how many steps of a login someone can take in a minute.
 		const slow = page.getByText('Too many requests');
-		const tab = page.getByRole('tab', { name });
+		const added = page.getByRole('button', { name: `Workspace ${name}`, exact: true });
 		await expect(async () => {
 			if (await slow.isVisible()) await page.getByRole('button', { name: 'Buka browser lagi' }).click();
 			expect((await login.goto(await this.said('browser')))!.status()).not.toBe(429);
 			await login.getByRole('link', { name: user, exact: true }).click();
-			await expect(slow.or(tab).or(page.getByText('Login berhasil, tetapi'))).toBeVisible();
+			await expect(slow.or(added).or(page.getByText('Login berhasil, tetapi'))).toBeVisible();
 			await expect(slow).toBeHidden({ timeout: 1 });
 		}).toPass({ timeout: 80_000, intervals: [5000] });
-		await expect(tab).toHaveAttribute('aria-selected', 'true');
+		await expect(added).toBeVisible();
 		await browser.close();
 	}
 
@@ -82,7 +88,7 @@ export class App {
 		return this.#origins.get(workspace);
 	}
 	async open(workspace: string) {
-		await this.page.getByRole('tab', { name: workspace }).click();
+		await this.pick(workspace);
 		const src = await this.page.getByTitle(`Workspace ${workspace}`).getAttribute('src');
 		this.#origins.set(workspace, new URL(src!).origin);
 		await expect(this.page.frameLocator(`[title="Workspace ${workspace}"]`).getByRole('heading', { name: 'Dashboard' })).toBeVisible();

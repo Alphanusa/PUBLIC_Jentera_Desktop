@@ -1,5 +1,5 @@
 /**
- * What the "Komputer ini" tab says about a workspace. All its status texts are here, so they
+ * What the "Komputer ini" page says about a workspace. All its status texts are here, so they
  * can change without touching the screens.
  */
 import type { IconName } from '#web/lib/ui/icons.ts';

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import Alert from '#web/lib/ui/Alert.svelte';
 	import AddWorkspace from './AddWorkspace.svelte';
 	import Bar from './Bar.svelte';
 	import EditWorkspace from './EditWorkspace.svelte';
+	import Menu from './Menu.svelte';
+	import Picker from './Picker.svelte';
 	import SigningIn from './SigningIn.svelte';
 	import ComputerPage from './computer/ComputerPage.svelte';
 	import Questions from './computer/Questions.svelte';
@@ -20,10 +22,18 @@
 	const opened = new SvelteMap<string, string>();
 	/** The frames of the pages that have loaded. */
 	const frames = new Map<string, HTMLIFrameElement>();
+	/** The workspaces whose page has a dialog open. */
+	const covered = new SvelteSet<string>();
 	/** Orders for pages that have not loaded yet. */
 	const waiting = new Map<string, string>();
 
 	const current = $derived(app.state?.workspaces.find((w) => w.id === app.state?.active));
+	/** The workspace to go back to from a page of the app itself. */
+	let last = $state('local');
+	$effect.pre(() => {
+		if (current) last = current.id;
+	});
+	const shown = $derived(app.state?.workspaces.find((w) => w.id === last) ?? app.state?.workspaces[0]);
 	const theme = $derived(app.state?.theme);
 
 	$effect(() => listen(obey));
@@ -36,6 +46,7 @@
 			if (known.has(id)) continue;
 			opened.delete(id);
 			frames.delete(id);
+			covered.delete(id);
 		}
 	});
 	$effect(() => {
@@ -56,14 +67,26 @@
 		if (frames.has(workspace)) tell(workspace, 'open', path);
 		else waiting.set(workspace, path);
 	}
+	/** Hears from the pages of the workspaces, through gateway/bridge.js. */
+	function heard({ source, data }: MessageEvent) {
+		for (const [id, frame] of frames) {
+			if (frame.contentWindow !== source || data?.type !== 'dialog') continue;
+			if (data.value) covered.add(id);
+			else covered.delete(id);
+		}
+	}
 	function ready(id: string, frame: HTMLIFrameElement) {
 		frames.set(id, frame);
+		covered.delete(id);
 		tell(id, 'theme', theme);
 		const path = waiting.get(id);
 		waiting.delete(id);
 		if (path) tell(id, 'open', path);
 	}
+	/** Choosing "Komputer ini" again leaves the terminal that is open there. */
+	let visits = $state(0);
 	async function select(id: string) {
+		if (id === 'computer') visits++;
 		await send('POST', 'active', { id });
 		await tick();
 		frames.get(id)?.focus();
@@ -72,9 +95,11 @@
 	const edges: Edge[] = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 </script>
 
-{#if app.state}
+<svelte:window onmessage={heard} />
+
+{#if app.state && shown}
 	<div class="window">
-		<Bar app={app.state} onadd={() => (dialog = 'add')} onselect={select} onedit={(workspace, removing) => (dialog = { workspace, removing })} />
+		<Bar app={app.state} onselect={select} />
 		<main class="aurora">
 			{#each app.state.workspaces as workspace (workspace.id)}
 				{#if opened.has(workspace.id)}
@@ -91,11 +116,18 @@
 				{/if}
 			{/each}
 			{#if app.state.active === 'computer' && app.state.computer}
-				<ComputerPage app={app.state} computer={app.state.computer} onask={(q) => (question = q)} onadd={() => (dialog = 'add')} />
+				<Menu app={app.state} back={shown} onselect={select}>
+					{#key visits}
+						<ComputerPage app={app.state} computer={app.state.computer} onask={(q) => (question = q)} onadd={() => (dialog = 'add')} />
+					{/key}
+				</Menu>
 			{:else if app.state.active === 'settings'}
-				<SettingsPage app={app.state} onadd={() => (dialog = 'add')} onedit={(workspace, removing) => (dialog = { workspace, removing })} />
+				<Menu app={app.state} back={shown} onselect={select}>
+					<SettingsPage app={app.state} onadd={() => (dialog = 'add')} onedit={(workspace, removing) => (dialog = { workspace, removing })} />
+				</Menu>
 			{/if}
 		</main>
+		<Picker app={app.state} {shown} covered={!!current && covered.has(current.id)} onadd={() => (dialog = 'add')} onselect={select} />
 		{#if app.state.system !== 'darwin' && !app.state.maximised}
 			{#each edges as edge (edge)}
 				<!-- svelte-ignore a11y_no_static_element_interactions -->

@@ -3,6 +3,7 @@
 	import Button from '#web/lib/ui/Button.svelte';
 	import Icon from '#web/lib/ui/Icon.svelte';
 	import Glyph from '../Glyph.svelte';
+	import Mark from '../Mark.svelte';
 	import Page from '../Page.svelte';
 	import Switch from '../Switch.svelte';
 	import { messageOf, send, type Computer, type LocalSession, type State } from '../app.svelte.ts';
@@ -43,10 +44,6 @@
 	{/key}
 {:else}
 	<Page title="Komputer ini" subtitle="Pilih workspace mana yang boleh menjalankan AI di komputer ini.">
-		{#snippet actions()}
-			<Button kind="ghost" icon="settings" onclick={() => send('POST', 'active', { id: 'settings' })}>Pengaturan aplikasi</Button>
-		{/snippet}
-
 		{#if computer.problem}<Alert tone="danger" title="Komputer ini belum bisa dikontrol">{computer.problem}</Alert>{/if}
 		{#if failure}<Alert tone="danger" title={failure} />{/if}
 
@@ -66,7 +63,7 @@
 						{const now = $derived(standing(workspace, link, running.filter((s) => s.workspace === workspace.id).length))}
 						<li>
 							<div class="about">
-								<strong><span class="square" style:background="var(--workspace-{workspace.color})"></span>{workspace.name}</strong>
+								<strong><Mark {workspace} />{workspace.name}</strong>
 								{#if now.title}<span class={['title', now.tone]}><Icon name={now.icon ?? 'info'} size={16} />{now.title}</span>{/if}
 								<span class="muted small">{now.text}</span>
 							</div>
@@ -120,7 +117,7 @@
 				</ul>
 			</div>
 		{:else if servers.length > 0 && !allowed}
-			<p class="muted">Mau mengontrol komputer lain? Buka tab {servers[0].name}, lalu menu Server.</p>
+			<p class="muted">Mau mengontrol komputer lain? Buka workspace {servers[0].name}, lalu menu Server.</p>
 		{/if}
 	</Page>
 {/if}
@@ -135,7 +132,6 @@
 	li:last-child { padding-bottom: 0; }
 	.about { display: flex; flex: 1 1 280px; flex-direction: column; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
 	strong { display: flex; align-items: center; gap: var(--space-2); font: 600 12px/1.4 var(--font-sans); }
-	.square { flex: none; width: 10px; height: 10px; }
 	.name { font-weight: 500; }
 	.small { font-size: 12px; line-height: 1.4; }
 	.title { display: flex; align-items: center; gap: var(--space-1); font: 600 12px/1.4 var(--font-sans); }

@@ -1,11 +1,26 @@
-// Connects the screens of one workspace to the app around them. It only listens to the
-// app's own bar, whose origin the gateway puts above this line.
+// Connects the screens of one workspace to the app around them. It only talks with the app's
+// own bar, whose origin the gateway puts above this line.
 addEventListener('message', (event) => {
 	if (event.origin !== shell) return;
 	const { type, value } = event.data ?? {};
 	if (type === 'theme') apply(value);
 	if (type === 'open') open(value);
 });
+
+// The app's workspace picker lies over the foot of the menu. It goes behind dialogs, which it
+// can not see by itself.
+document.documentElement.style.setProperty('--menu-foot', '56px');
+let dialogs = 0;
+const { showModal } = HTMLDialogElement.prototype;
+HTMLDialogElement.prototype.showModal = function () {
+	showModal.call(this);
+	count(1);
+	this.addEventListener('close', () => count(-1), { once: true });
+};
+function count(change) {
+	dialogs += change;
+	parent.postMessage({ type: 'dialog', value: dialogs > 0 }, shell);
+}
 
 let told = document.documentElement.dataset.theme ?? 'system';
 
