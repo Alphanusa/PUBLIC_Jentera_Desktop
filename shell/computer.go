@@ -42,6 +42,8 @@ type Agent interface {
 	Release(sessionID string) error
 	Stop(sessionID string) error
 	StopAll()
+	ProjectFolder() string
+	SetProjectFolder(path string) error
 }
 
 // Computer is what the "Komputer ini" tab shows.
@@ -52,6 +54,9 @@ type Computer struct {
 	Problem  string            `json:"problem"`
 	Links    []ComputerLink    `json:"links"`
 	Sessions []ComputerSession `json:"sessions"`
+	// ProjectFolder is where AI puts its work here, for every workspace.
+	ProjectFolder string `json:"project_folder"`
+	InOneDrive    bool   `json:"in_onedrive"`
 }
 
 // ComputerLink is a workspace that knows this computer. Status is one of the agent's.
@@ -84,7 +89,8 @@ func (s *Shell) computer(list []workspace.Workspace) *Computer {
 	if s.o.Agent == nil {
 		return nil
 	}
-	c := &Computer{Name: s.o.Computer, Problem: s.o.AgentProblem, Links: []ComputerLink{}, Sessions: []ComputerSession{}}
+	folder := s.o.Agent.ProjectFolder()
+	c := &Computer{Name: s.o.Computer, Problem: s.o.AgentProblem, Links: []ComputerLink{}, Sessions: []ComputerSession{}, ProjectFolder: folder, InOneDrive: inOneDrive(folder)}
 	owner := map[string]string{}
 	s.mu.Lock()
 	names := maps.Clone(s.names)
@@ -412,6 +418,9 @@ func (s *Shell) computerRoutes(mux *http.ServeMux) {
 			}
 		}
 		reply(w, err)
+	})
+	mux.HandleFunc("POST /api/computer/project-folder", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.PickProjectFolder())
 	})
 	mux.HandleFunc("DELETE /api/computer/sessions", func(w http.ResponseWriter, _ *http.Request) {
 		s.StopAll()

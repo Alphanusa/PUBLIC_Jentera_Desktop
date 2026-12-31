@@ -66,6 +66,25 @@ async function tray() {
 	await shot('10-klik-tray');
 }
 
+/** The dialog of Windows, first closed without a choice. */
+async function pickFolder() {
+	const pick = page.getByRole('button', { name: 'Pilih folder' });
+	const answer = async (keys) => {
+		await pick.click();
+		await wait(3000);
+		screen('2-pilih-folder');
+		powershell('keys', 'Pilih folder project untuk AI', keys);
+		await expect(pick).toBeEnabled();
+		await expect(page.getByText('Pemilih folder tidak bisa dibuka')).toBeHidden();
+	};
+	await answer('{ESC}');
+	await expect(page.getByText(/\\uji\\projects$/)).toBeVisible();
+	await answer(`${work}{ENTER}`);
+	await expect(page.getByText(work, { exact: true })).toBeVisible();
+	step('folder project dipilih');
+	await shot('2-folder-project');
+}
+
 async function use() {
 	await shot('1-mulai');
 	await login();
@@ -75,6 +94,7 @@ async function use() {
 	await page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
 	await expect(page.getByLabel('Nama komputer')).toBeEnabled();
 	step(`nama komputer: ${await page.getByLabel('Nama komputer').inputValue()}`);
+	await pickFolder();
 	await page.getByRole('button', { name: 'Izinkan', exact: true }).click();
 	await page.getByText('tampil sebagai').waitFor();
 	await page.getByRole('button', { name: 'Buka Build aplikasi Windows' }).waitFor();

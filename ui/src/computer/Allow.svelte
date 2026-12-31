@@ -3,14 +3,15 @@
 	import Button from '#web/lib/ui/Button.svelte';
 	import Dialog from '#web/lib/ui/Dialog.svelte';
 	import Field from '#web/lib/ui/Field.svelte';
-	import { Failure, messageOf, send, type Workspace } from '../app.svelte.ts';
+	import { Failure, messageOf, send, type Computer, type Workspace } from '../app.svelte.ts';
+	import ProjectFolder from './ProjectFolder.svelte';
 	import { warnings, type Risks } from './texts.ts';
 
 	/** Allows a workspace to control this computer, or only changes how it appears there. */
-	type Props = { workspace: Workspace; computer: string; system: string; describing: boolean; onclose: () => void };
+	type Props = { workspace: Workspace; computer: Computer; system: string; describing: boolean; onclose: () => void };
 	let { workspace, computer, system, describing, onclose }: Props = $props();
 	// svelte-ignore state_referenced_locally
-	let name = $state(computer);
+	let name = $state(computer.name);
 	let description = $state('');
 	let risks = $state<Risks>({ admin: false, docker: false });
 	let busy = $state(true);
@@ -60,6 +61,12 @@
 		<Field label="Deskripsi (opsional)" hint="AI membacanya untuk tahu komputer ini buat apa. Jangan tulis password di sini."
 			bind:value={description} disabled={busy} maxlength={500} autocomplete="off" />
 	</form>
+	{#if !describing}
+		<div class="stack">
+			<h3>Folder project</h3>
+			<ProjectFolder {computer} />
+		</div>
+	{/if}
 	{#if taken?.replaceable && taken.name === name.trim()}
 		<Alert tone="info" title="Komputer ini pernah terdaftar?">
 			{taken.name} di {workspace.name} sedang tidak tersambung. Kalau itu komputer yang sama, misalnya sebelum aplikasi dipasang ulang, pakai lagi pendaftarannya.
