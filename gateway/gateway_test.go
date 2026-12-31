@@ -35,6 +35,7 @@ type world struct {
 	mu     sync.Mutex
 	opened []string
 	asked  []string
+	wanted []string
 	theme  string
 }
 
@@ -76,6 +77,13 @@ func (w *world) begin() {
 			defer w.mu.Unlock()
 			for _, a := range list {
 				w.asked = append(w.asked, a.ID+"@"+a.Server.Name)
+			}
+		},
+		Wanted: func(list []gateway.Access) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			for _, a := range list {
+				w.wanted = append(w.wanted, a.ID+"@"+a.Connection.Name+"@"+a.Server.Name)
 			}
 		},
 		Log: slog.New(slog.DiscardHandler),
@@ -337,6 +345,23 @@ func TestPendingApprovals(t *testing.T) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if got := strings.Join(w.asked, " "); got != "lama@web-1 baru@web-1 sebentar@web-1" {
+		t.Errorf("told: %s", got)
+	}
+}
+
+func TestAccessRequests(t *testing.T) {
+	w := start(t)
+	w.jentera.Want("lama")
+	w.signIn()
+	connected := func(s gateway.State) bool { return s.Connected }
+	w.until("connected", connected)
+	w.jentera.Want("baru")
+	w.jentera.Drop()
+	w.until("the connection broke", func(s gateway.State) bool { return !s.Connected })
+	w.until("connected again", connected)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if got := strings.Join(w.wanted, " "); got != "lama@ChatGPT@web-1 baru@ChatGPT@web-1" {
 		t.Errorf("told: %s", got)
 	}
 }

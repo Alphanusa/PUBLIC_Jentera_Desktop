@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -91,6 +92,23 @@ type Approval struct {
 	Server    struct {
 		Name string `json:"name"`
 	} `json:"server"`
+}
+
+// Named is something with a name that the user or an AI gave it.
+type Named struct {
+	Name string `json:"name"`
+}
+
+// Access is the part of a request of an AI app for more access that the notifications need.
+type Access struct {
+	ID         string  `json:"id"`
+	Kind       string  `json:"kind"`
+	Status     string  `json:"status"`
+	Connection Named   `json:"connection"`
+	Server     *Named  `json:"server"`
+	Session    *Named  `json:"session"`
+	TaskList   *Named  `json:"task_list"`
+	Folder     *string `json:"folder"`
 }
 
 func (a Approval) waits() bool { return a.Status == "pending" && time.Now().Before(a.ExpiresAt) }
@@ -203,6 +221,8 @@ func (g *Gateway) follow(ctx context.Context) time.Duration {
 			if json.Unmarshal(event.Data, &a) == nil {
 				g.apply(ctx, false, a)
 			}
+		case "access_request.updated":
+			g.wanted(ctx)
 		case "server.updated":
 			var one Server
 			if json.Unmarshal(event.Data, &one) == nil {
@@ -235,7 +255,9 @@ type Server struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Platform string `json:"platform"`
-	Status   string `json:"status"`
+	// Agent says that the server is a computer that connects by itself, as this one.
+	Agent  bool   `json:"agent"`
+	Status string `json:"status"`
 }
 
 // reload reads the waiting approvals and the names of servers, because events are not kept while disconnected.
@@ -247,6 +269,7 @@ func (g *Gateway) reload(ctx context.Context) bool {
 		return false
 	}
 	g.apply(ctx, true, list...)
+	g.wanted(ctx)
 	var servers []Server
 	if err := allowed(g.call(ctx, http.MethodGet, "/v1/servers", nil, &servers)); err != nil {
 		g.o.Log.Warn("reading the servers failed", "workspace", g.o.ID, "error", err)
@@ -264,6 +287,30 @@ func (g *Gateway) reload(ctx context.Context) bool {
 		g.set(ctx, func(s *State) { s.User = cmp.Or(me.Email, me.Name) })
 	}
 	return true
+}
+
+// wanted tells of the requests for access that are new, which the event does not describe.
+func (g *Gateway) wanted(ctx context.Context) {
+	if g.o.NoLogin {
+		return
+	}
+	var list []Access
+	if err := allowed(g.call(ctx, http.MethodGet, "/v1/access-requests", nil, &list)); err != nil {
+		g.o.Log.Warn("reading the requests for access failed", "workspace", g.o.ID, "error", err)
+		return
+	}
+	g.mu.Lock()
+	list = slices.DeleteFunc(list, func(a Access) bool {
+		if ctx.Err() != nil || a.Status != "pending" || g.told[a.ID] {
+			return true
+		}
+		g.told[a.ID] = true
+		return false
+	})
+	g.mu.Unlock()
+	if len(list) > 0 {
+		g.o.Wanted(list)
+	}
 }
 
 // allowed takes away the error that says that the user may not see something.

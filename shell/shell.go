@@ -16,6 +16,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"github.com/alphanusa/public_jentera_agent/windows/agent"
 
 	"github.com/alphanusa/public_jentera_desktop/gateway"
 	"github.com/alphanusa/public_jentera_desktop/workspace"
@@ -55,6 +58,8 @@ type Options struct {
 	Agent        Agent
 	AgentProblem string
 	Computer     string
+	// Risks looks for ways to administrator rights here without a question to the user.
+	Risks func(context.Context) agent.Risks
 	// Releases is the address that says which version is the newest.
 	Releases string
 	Device   string
@@ -172,6 +177,7 @@ func (s *Shell) gate(w workspace.Workspace) (*gateway.Gateway, error) {
 		Changed:     func() { s.changed(w.ID) },
 		Returned:    s.o.Native.ShowWindow,
 		Asked:       func(list []gateway.Approval) { s.notify(w.ID, list) },
+		Wanted:      func(list []gateway.Access) { s.wanted(w.ID, list) },
 		Servers:     s.named,
 		Log:         s.o.Log,
 	}
@@ -451,6 +457,47 @@ func (s *Shell) notify(id string, list []gateway.Approval) {
 		n.Body = fmt.Sprintf("%d permintaan", len(list))
 	}
 	s.Tell(n)
+}
+
+// wanted tells the user about AI apps that ask for more access. The reason that the AI
+// gives stays out: a locked screen would show it without the rest of the request.
+func (s *Shell) wanted(id string, list []gateway.Access) {
+	w, ok := s.o.Store.Get(id)
+	if !ok {
+		return
+	}
+	n := Notification{Title: "Permintaan akses dari AI di " + w.Name, Body: fmt.Sprintf("%d permintaan", len(list)), Workspace: id, Path: "/izin"}
+	if len(list) == 1 {
+		n.Body = wish(list[0])
+	}
+	s.Tell(n)
+}
+
+func wish(a gateway.Access) string {
+	text := brief(a.Connection.Name) + " meminta akses "
+	if a.Kind == "handover" {
+		text = brief(a.Connection.Name) + " meminta kendali "
+	}
+	switch {
+	case a.Session != nil:
+		return text + "sesi " + brief(a.Session.Name)
+	case a.Server != nil:
+		return text + "server " + brief(a.Server.Name)
+	case a.TaskList != nil:
+		return text + "daftar tugas " + brief(a.TaskList.Name)
+	case a.Folder != nil:
+		return text + "folder " + brief(*a.Folder)
+	}
+	return strings.TrimSpace(text)
+}
+
+// brief is a name that an AI may have chosen, on one line and not too long.
+func brief(name string) string {
+	runes := []rune(strings.Join(strings.FieldsFunc(name, func(r rune) bool { return r != ' ' && !unicode.IsPrint(r) }), " "))
+	if len(runes) > 80 {
+		return string(runes[:79]) + "…"
+	}
+	return string(runes)
 }
 
 // Tell shows a notification, unless the user turned them off or is looking at its workspace.

@@ -2,7 +2,8 @@
 # Builds the app from Linux, macOS, or Git Bash on Windows.
 #
 #   scripts/build windows            dist/Jentera-<version>-setup.exe (needs NSIS), dist/windows/*.exe
-#   scripts/build linux            dist/linux/jentera (on Linux with GTK 4 and WebKitGTK 6.0)
+#   scripts/build linux              dist/jentera_<version>_<arch>.deb (on Debian or Ubuntu with
+#                                    libgtk-4-dev and libwebkitgtk-6.0-dev), dist/linux/*
 #   scripts/build macos              dist/macos/jentera
 #   scripts/build prepare            only what "go build" and "go test" need
 #   scripts/build without-local      only dist/without-local.mod, for go test -modfile
@@ -65,13 +66,41 @@ case "${1:-}" in
   linux)
     prepare
     CGO_ENABLED=1 go build -trimpath -tags production -ldflags "$flags" -o dist/linux/jentera .
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o dist/linux/jentera-admin github.com/alphanusa/public_jentera_agent/windows/cmd/jentera-admin
+    # The folder belongs to root, so a terminal that runs as the user can not replace jentera-admin.
+    root=dist/linux/deb
+    rm -rf "$root"
+    install -Dm755 -t "$root/opt/jentera" dist/linux/jentera dist/linux/jentera-admin
+    install -Dm644 build/linux/apparmor "$root/etc/apparmor.d/jentera"
+    install -Dm644 -t "$root/usr/share/applications" build/linux/jentera.desktop
+    install -Dm644 build/icon.png "$root/usr/share/icons/hicolor/256x256/apps/jentera.png"
+    install -d "$root/usr/bin"
+    ln -s /opt/jentera/jentera "$root/usr/bin/jentera"
+    install -Dm755 -t "$root/DEBIAN" build/linux/postinst
+    echo /etc/apparmor.d/jentera > "$root/DEBIAN/conffiles"
+    arch="$(dpkg --print-architecture)"
+    cat > "$root/DEBIAN/control" <<EOF
+Package: jentera
+Version: $numbers
+Architecture: $arch
+Maintainer: Alphanusa <alphanusa@users.noreply.github.com>
+Installed-Size: $(du -sk --exclude=DEBIAN "$root" | cut -f1)
+Depends: libc6 (>= 2.34), libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, pkexec | policykit-1
+Recommends: gnome-keyring | org.freedesktop.secrets
+Section: devel
+Priority: optional
+Homepage: https://github.com/Alphanusa/PUBLIC_Jentera_Desktop
+Description: Aplikasi desktop Jentera
+ Kelola server dan sesi AI dari satu aplikasi, dengan atau tanpa server Jentera.
+EOF
+    dpkg-deb --root-owner-group -Zxz --build "$root" "dist/jentera_${version}_$arch.deb"
     ;;
   macos)
     prepare
     CGO_ENABLED=0 GOOS=darwin go build -trimpath -tags purego,production -ldflags "$flags" -o dist/macos/jentera .
     ;;
   *)
-    sed -n '2,11s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,12s/^# \{0,1\}//p' "$0" >&2
     exit 2
     ;;
 esac

@@ -14,7 +14,7 @@
 
 {#if question.kind === 'allow' || question.kind === 'describe'}
 	{#if workspace}
-		<Allow {workspace} computer={app.computer?.name ?? ''} describing={question.kind === 'describe'} {onclose} />
+		<Allow {workspace} computer={app.computer?.name ?? ''} system={app.system} describing={question.kind === 'describe'} {onclose} />
 	{/if}
 {:else if question.kind === 'forbid'}
 	{#if workspace}

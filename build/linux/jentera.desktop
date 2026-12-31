@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Jentera
+Comment=Kelola server dan sesi AI
+Exec=/opt/jentera/jentera
+Icon=jentera
+Terminal=false
+Categories=Development;
+StartupWMClass=jentera

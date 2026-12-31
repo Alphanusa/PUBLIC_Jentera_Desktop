@@ -1,6 +1,6 @@
 # Jentera Desktop
 
-Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.io/) v3. Windows didahulukan. Linux dan macOS menyusul.
+Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.io/) v3. Windows didahulukan, Linux sudah bisa dipakai, dan macOS menyusul.
 
 - **Workspace Lokal** langsung terbuka tanpa login dan tanpa server Jentera. Datanya hanya ada di komputer ini.
 - **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login, data, dan tab sendiri.
@@ -17,9 +17,27 @@ Aplikasi dipasang di `C:\Program Files\Jentera`, supaya AI yang memakai akunmu t
 
 Menghapus aplikasi tidak menghapus datamu. Untuk menghapusnya juga, hapus folder `%LOCALAPPDATA%\Jentera` dan entri `Jentera` di Credential Manager.
 
+## Memasang di Linux
+
+Butuh Ubuntu 24.04, Debian 13, atau yang lebih baru, 64-bit.
+
+```bash
+sudo apt install ./jentera_<versi>_amd64.deb
+```
+
+Paketnya dipasang di `/opt/jentera`, yang hanya bisa diubah root. Yang perlu diketahui:
+
+- **Hak administrator.** AI memintanya dengan `jentera-admin COMMAND`. Popup persetujuannya milik desktop (GNOME, KDE, dan lainnya lewat polkit), dan password hanya diketik di sana. Tanpa popup, command ditolak.
+- **Sudo dan Docker.** Kalau akunmu bisa `sudo` tanpa password atau bisa memakai Docker, AI tidak perlu popup itu. Aplikasi memperingatkannya sebelum kamu menekan **Izinkan**.
+- **Penyimpanan aman.** Login dan kunci disimpan lewat Secret Service, misalnya GNOME Keyring atau KWallet.
+- **Tray.** GNOME tanpa ekstensi AppIndicator tidak menampilkan ikon tray. Buka Jentera lagi dari menu aplikasi untuk memunculkan jendelanya.
+- **AppArmor.** Paketnya memasang profil `/etc/apparmor.d/jentera`, karena Ubuntu melarang sandbox WebKitGTK untuk program tanpa profil.
+
+Menghapus aplikasi dengan `sudo apt purge jentera` tidak menghapus datamu di `~/.local/share/jentera`.
+
 ## Menyambungkan aplikasi AI
 
-Setiap workspace punya halaman **Koneksi MCP** dengan command untuk menyambungkan Claude Code, Codex, dan aplikasi AI lain. Untuk workspace server, aplikasi AI terhubung ke server itu. Untuk workspace Lokal, aplikasi AI di komputer ini menjalankan `Jentera.exe mcp`:
+Setiap workspace punya halaman **Koneksi MCP** dengan command untuk menyambungkan Claude Code, Codex, dan aplikasi AI lain. Untuk workspace server, aplikasi AI terhubung ke server itu. Untuk workspace Lokal, aplikasi AI di komputer ini menjalankan `Jentera.exe mcp`, atau `jentera mcp` di Linux:
 
 ```powershell
 claude mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
@@ -60,12 +78,12 @@ Mesin workspace Lokal datang dari package `local` di [PUBLIC_Jentera_BE](https:/
 
 ## Mengembangkan
 
-Butuh Go 1.27, Node.js 22, dan NSIS untuk pemasang Windows. Semua build bisa dari Linux.
+Butuh Go 1.27, Node.js 22, dan NSIS untuk pemasang Windows. Semua build bisa dari Linux. Paket Linux dibuat di Debian atau Ubuntu dengan `libgtk-4-dev` dan `libwebkitgtk-6.0-dev`.
 
 ```bash
 git clone --recurse-submodules https://github.com/Alphanusa/PUBLIC_Jentera_Desktop
 VERSION=1.0.0 scripts/build windows   # dist/Jentera-1.0.0-setup.exe
-scripts/build linux                   # butuh GTK 4 dan WebKitGTK 6.0
+VERSION=1.0.0 scripts/build linux     # dist/jentera_1.0.0_amd64.deb
 scripts/build macos
 ```
 
@@ -80,7 +98,7 @@ PUBLIC_URL=http://localhost:8080 make mock
 npm --prefix ui run e2e
 ```
 
-"Komputer ini" hanya tampil di Windows. Di Linux, `JENTERA_TEST_KOMPUTER=1` menampilkannya untuk tes.
+Jalankan tes layar dengan akun biasa di Linux. "Komputer ini" menolak akun root.
 
 ## Vibe Code Starter Pack
 

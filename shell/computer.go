@@ -241,7 +241,9 @@ func (s *Shell) namesake(ctx context.Context, gate *gateway.Gateway, name string
 	if err := gate.Call(ctx, http.MethodGet, "/v1/servers", nil, &list); err != nil {
 		return gateway.Server{}, err
 	}
-	at := slices.IndexFunc(list, func(r gateway.Server) bool { return r.Name == name && r.Platform != "linux" && r.Status != "connected" })
+	at := slices.IndexFunc(list, func(r gateway.Server) bool {
+		return r.Name == name && r.Agent && r.Platform == s.o.System && r.Status != "connected"
+	})
 	if at < 0 {
 		return gateway.Server{}, nameTaken{}
 	}
@@ -382,7 +384,8 @@ func (s *Shell) computerRoutes(mux *http.ServeMux) {
 			reply(w, err)
 			return
 		}
-		gateway.WriteJSON(w, http.StatusOK, map[string]string{"name": name, "description": description})
+		risks := s.o.Risks(r.Context())
+		gateway.WriteJSON(w, http.StatusOK, map[string]any{"name": name, "description": description, "admin": risks.Admin, "docker": risks.Docker})
 	})
 	type input struct {
 		Name, Description string

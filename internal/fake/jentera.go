@@ -30,6 +30,7 @@ type Jentera struct {
 	state     string
 	tokens    map[string]bool
 	approvals []map[string]any
+	access    []map[string]any
 	servers   []Server
 	sockets   map[*websocket.Conn]bool
 	// Confirmed counts the confirmations that arrived with the right code.
@@ -153,6 +154,11 @@ func Start() *Jentera {
 		defer j.mu.Unlock()
 		data(w, append([]map[string]any{}, j.approvals...))
 	}))
+	mux.HandleFunc("GET /v1/access-requests", signedIn(func(w http.ResponseWriter, _ *http.Request) {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		data(w, append([]map[string]any{}, j.access...))
+	}))
 	mux.HandleFunc("POST /v1/approvals/{id}/approve", signedIn(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Always   bool   `json:"always"`
@@ -208,6 +214,15 @@ func (j *Jentera) Ask(id string, expires time.Time) {
 	j.set(map[string]any{"id": id, "status": "pending", "expires_at": expires, "server": map[string]string{"name": "web-1"}})
 }
 
+// Want adds a request of an AI app to use a server, and tells everyone who listens.
+func (j *Jentera) Want(id string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	name := func(n string) map[string]string { return map[string]string{"name": n} }
+	j.access = append(j.access, map[string]any{"id": id, "kind": "server", "status": "pending", "connection": name("ChatGPT"), "server": name("web-1")})
+	j.tell("access_request.updated", map[string]string{"id": id})
+}
+
 // Answer ends an approval.
 func (j *Jentera) Answer(id string) {
 	j.set(map[string]any{"id": id, "status": "approved", "expires_at": time.Now().Add(time.Hour)})
@@ -225,7 +240,12 @@ func (j *Jentera) set(a map[string]any) {
 	if j.approvals = kept; a["status"] == "pending" {
 		j.approvals = append(kept, a)
 	}
-	raw, _ := json.Marshal(map[string]any{"type": "approval.updated", "data": a})
+	j.tell("approval.updated", a)
+}
+
+// tell sends an event to everyone who listens, with j.mu held.
+func (j *Jentera) tell(event string, about any) {
+	raw, _ := json.Marshal(map[string]any{"type": event, "data": about})
 	for c := range j.sockets {
 		_ = c.Write(context.Background(), websocket.MessageText, raw)
 	}
