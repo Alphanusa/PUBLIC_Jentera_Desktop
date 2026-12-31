@@ -1,20 +1,24 @@
 # Answers the folder dialog with this title: folder.ps1 <title> [folder]. Without a folder it is cancelled.
 param([Parameter(Mandatory)][string]$Title, [string]$Folder)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Win -Name Find -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);'
-$window = [Win.Find]::FindWindow('#32770', $Title)
-if ($window -eq [IntPtr]::Zero) { throw "tidak ada jendela $Title" }
-$dialog = [System.Windows.Automation.AutomationElement]::FromHandle($window)
-
-# The numbers are the same in every language: 1 chooses, 2 cancels, 1152 holds the folder.
-function Part([string]$id) {
-    $is = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::AutomationIdProperty), $id
-    $part = $dialog.FindFirst('Children', $is)
-    if ($part) { return $part }
-    $all = $dialog.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "$($_.Current.AutomationId) $($_.Current.ClassName) $($_.Current.Name)" }
-    throw "tidak ada $id di dialog: $($all -join '; ')"
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class Dialog {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, uint what, IntPtr w, string text);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint what, IntPtr w, IntPtr l);
 }
-if ($Folder) { (Part 1152).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Folder) }
-$button = Part $(if ($Folder) { 1 } else { 2 })
-$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+'@
+$dialog = [Dialog]::FindWindow('#32770', $Title)
+if ($dialog -eq [IntPtr]::Zero) { throw "tidak ada jendela $Title" }
+function Part([int]$id) {
+    $part = [Dialog]::GetDlgItem($dialog, $id)
+    if ($part -eq [IntPtr]::Zero) { throw "tidak ada bagian $id di dialog" }
+    $part
+}
+# Windows gives these the same numbers in every language: 1152 holds the folder, 1 chooses, 2 cancels.
+if ($Folder) { [Dialog]::SendMessage((Part 1152), 0x000C, [IntPtr]::Zero, $Folder) | Out-Null } # WM_SETTEXT
+$button = if ($Folder) { 1 } else { 2 }
+[Dialog]::PostMessage($dialog, 0x0111, [IntPtr]$button, (Part $button)) | Out-Null # WM_COMMAND, as a click sends it
