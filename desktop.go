@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -73,6 +74,16 @@ func (d *desktop) SetAutostart(on bool) error {
 		return d.app.Autostart.Disable()
 	}
 	return d.app.Autostart.EnableWithOptions(application.AutostartOptions{Arguments: []string{hiddenFlag}})
+}
+
+func (d *desktop) PickFolder(title, start string) (string, error) {
+	folder, err := d.app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(true).
+		SetTitle(title).SetButtonText("Pilih").SetDirectory(start).AttachToWindow(d.window).PromptForSingleSelection()
+	// The error of Wails for this on Windows is in a package of its own.
+	if err != nil && strings.Contains(err.Error(), "cancelled by user") {
+		return "", nil
+	}
+	return folder, err
 }
 
 func (d *desktop) Notify(n shell.Notification) {

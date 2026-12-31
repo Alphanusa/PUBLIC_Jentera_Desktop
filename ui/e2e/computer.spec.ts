@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { homedir, hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App, expect, jentera, test } from './app.ts';
 
-type Server = { id: string; name: string; description: string; status: string };
+type Server = { id: string; name: string; description: string; status: string; project_folder: string };
 type Session = { id: string; name: string; status: string };
 
 const shot = (app: App, name: string) => process.env.SHOTS && app.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
@@ -29,14 +29,37 @@ test('a workspace controls this computer only while the user allows it', async (
 	await expect(page.getByLabel('Nama komputer')).toHaveValue(hostname());
 	await page.getByLabel('Nama komputer').fill(name);
 	await page.getByRole('textbox', { name: 'Deskripsi' }).fill('Laptop uji');
+	const pick = page.getByRole('button', { name: 'Pilih folder' });
+	const folder = (path: string) => page.getByText(path, { exact: true });
+	await expect(folder(`${homedir()}/projects`)).toBeVisible();
+	await pick.click();
+	app.tray('folder'); // closed without a choice
+	await expect(pick).toBeEnabled();
+	await expect(folder(`${homedir()}/projects`)).toBeVisible();
+	await pick.click();
+	app.tray(`folder ${homedir()}`);
+	await expect(page.getByText('Pilih folder khusus di drive komputer ini')).toBeVisible();
+	await pick.click();
+	app.tray(`folder ${app.dir}/kerja`);
+	await expect(folder(`${app.dir}/kerja`)).toBeVisible();
 	await shot(app, '3-izinkan');
 	await page.getByRole('button', { name: 'Izinkan', exact: true }).click();
 	await expect(page.getByText(`Komputer ini tampil sebagai ${name}, belum ada sesi`)).toBeVisible();
 	await expect(allow).toBeChecked();
 
 	const mine = async () => (await app.ask<Server[]>('Kantor', 'GET', 'servers')).find((s) => s.name.startsWith(name));
-	await expect.poll(mine).toMatchObject({ name, description: 'Laptop uji', status: 'connected' });
+	await expect.poll(mine).toMatchObject({ name, description: 'Laptop uji', status: 'connected', project_folder: `${app.dir}/kerja` });
 	const server = (await mine())!;
+
+	// Another folder reaches the workspace while the computer stays connected.
+	await page.getByRole('button', { name: 'Pengaturan aplikasi' }).click();
+	await expect(folder(`${app.dir}/kerja`)).toBeVisible();
+	await pick.click();
+	app.tray(`folder ${app.dir}/lain`);
+	await expect(folder(`${app.dir}/lain`)).toBeVisible();
+	await expect.poll(mine).toMatchObject({ project_folder: `${app.dir}/lain` });
+	await shot(app, '9-pengaturan');
+	await computer.click();
 
 	const open = (title: string) =>
 		app.ask<Session>('Kantor', 'POST', 'sessions', { server_id: server.id, name: title, purpose: 'Mencoba installer baru', working_directory: app.dir });

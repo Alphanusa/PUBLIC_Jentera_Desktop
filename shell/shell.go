@@ -36,6 +36,8 @@ type Native interface {
 	Notify(n Notification)
 	Autostart() bool
 	SetAutostart(on bool) error
+	// PickFolder lets the user choose a folder, and returns "" when they do not.
+	PickFolder(title, start string) (string, error)
 }
 
 // Notification is a message outside the window. A click opens Path in Workspace.

@@ -6,6 +6,7 @@ Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.i
 - **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login, data, dan tab sendiri.
 - **Komputer ini**: pilih workspace mana yang boleh membuka terminal di komputer ini, lihat sesinya, ambil alih, atau hentikan. Awalnya semua mati.
 - **Profil AI**: pilih login Codex dan Claude Code mana yang boleh dipakai tiap workspace di komputer ini, urutannya, dan mana yang harus ditanyakan dulu.
+- **Folder project**: tempat AI menaruh pekerjaannya di komputer ini, satu folder per project. Bawaannya `projects` di folder akunmu. Pilih saat mengizinkan workspace, atau nanti di Pengaturan. Folder lama tidak ikut dipindah, dan AI tetap bisa membuka folder lain milik akunmu.
 - **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI meminta izin.
 
 ## Memasang di Windows

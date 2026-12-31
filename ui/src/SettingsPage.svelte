@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Alert from '#web/lib/ui/Alert.svelte';
 	import Button from '#web/lib/ui/Button.svelte';
+	import ProjectFolder from './computer/ProjectFolder.svelte';
 	import Page from './Page.svelte';
 	import Switch from './Switch.svelte';
 	import { messageOf, send, type Settings, type State, type Workspace } from './app.svelte.ts';
@@ -43,6 +44,12 @@
 			<Switch {label} checked={app.settings[key]} onclick={() => toggle(key)} />
 		{/each}
 	</div>
+	{#if app.computer}
+		<div class="panel stack">
+			<h2>Folder project</h2>
+			<ProjectFolder computer={app.computer} />
+		</div>
+	{/if}
 	<div class="panel stack">
 		<h2>Workspace</h2>
 		{#each servers as workspace (workspace.id)}

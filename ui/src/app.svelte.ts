@@ -60,6 +60,9 @@ export type Computer = {
 	problem: string;
 	links: Link[];
 	sessions: LocalSession[];
+	/** Where AI puts its work here, for every workspace. */
+	project_folder: string;
+	in_onedrive: boolean;
 	/** In the order in which AI prefers them. */
 	profiles: Profile[];
 	checking: boolean;
