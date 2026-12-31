@@ -69,17 +69,17 @@ async function tray() {
 /** The dialog of Windows, first closed without a choice. */
 async function pickFolder() {
 	const pick = page.getByRole('button', { name: 'Pilih folder' });
-	const answer = async (keys) => {
+	const answer = async (...folder) => {
 		await pick.click();
 		await wait(3000);
 		screen('2-pilih-folder');
-		powershell('keys', 'Pilih folder project untuk AI', keys);
+		powershell('folder', 'Pilih folder project untuk AI', ...folder);
 		await expect(pick).toBeEnabled();
 		await expect(page.getByText('Pemilih folder tidak bisa dibuka')).toBeHidden();
 	};
-	await answer('{ESC}');
+	await answer();
 	await expect(page.getByText(/\\uji\\projects$/)).toBeVisible();
-	await answer(`${work}{ENTER}`);
+	await answer(work);
 	await expect(page.getByText(work, { exact: true })).toBeVisible();
 	step('folder project dipilih');
 	await shot('2-folder-project');
@@ -127,6 +127,7 @@ try {
 	await (part === 'tray' ? tray() : use());
 } catch (e) {
 	step(`GAGAL ${e}`);
+	step(`di layar: ${await page.locator('body').innerText().catch(String)}`);
 	await shot('gagal');
 	process.exit(1);
 }
