@@ -42,6 +42,12 @@ type Agent interface {
 	Release(sessionID string) error
 	Stop(sessionID string) error
 	StopAll()
+	Profiles() []agent.Profile
+	SaveProfile(p agent.Profile) (agent.Profile, error)
+	AllowProfile(id, linkID string, on bool) error
+	OrderProfiles(ids []string) error
+	RemoveProfile(id string) error
+	LoginChanged()
 }
 
 // Computer is what the "Komputer ini" tab shows.
@@ -52,6 +58,12 @@ type Computer struct {
 	Problem  string            `json:"problem"`
 	Links    []ComputerLink    `json:"links"`
 	Sessions []ComputerSession `json:"sessions"`
+	// Profiles are in the order in which AI prefers them.
+	Profiles []ComputerProfile `json:"profiles"`
+	// Checking says that the programs are being asked who is signed in.
+	Checking bool `json:"checking"`
+	// SigningIn is null while no login goes on.
+	SigningIn *SigningIn `json:"signing_in"`
 }
 
 // ComputerLink is a workspace that knows this computer. Status is one of the agent's.
@@ -61,6 +73,9 @@ type ComputerLink struct {
 	Allowed   bool   `json:"allowed"`
 	Status    string `json:"status"`
 	Reason    string `json:"reason"`
+	// Profiles is false for a Jentera from before there were profiles. It uses the logins
+	// that were on the computer already, whatever is set here.
+	Profiles bool `json:"profiles"`
 }
 
 // ComputerSession is a terminal that a workspace opened here and that still runs, or that
@@ -88,6 +103,11 @@ func (s *Shell) computer(list []workspace.Workspace) *Computer {
 	owner := map[string]string{}
 	s.mu.Lock()
 	names := maps.Clone(s.names)
+	c.Checking = s.checking
+	if s.signing != nil {
+		now := s.signing.SigningIn
+		c.SigningIn = &now
+	}
 	s.mu.Unlock()
 	for _, l := range s.o.Agent.Links() {
 		at := slices.IndexFunc(list, func(w workspace.Workspace) bool { return sameAddress(w, l) })
@@ -96,7 +116,7 @@ func (s *Shell) computer(list []workspace.Workspace) *Computer {
 		}
 		owner[l.ID] = list[at].ID
 		c.Links = append(c.Links, ComputerLink{
-			Workspace: list[at].ID, Name: cmp.Or(names[l.ServerID], l.ServerName), Allowed: l.Enabled && l.Status != agent.StatusRemoved, Status: l.Status, Reason: l.Reason,
+			Workspace: list[at].ID, Name: cmp.Or(names[l.ServerID], l.ServerName), Allowed: l.Enabled && l.Status != agent.StatusRemoved, Status: l.Status, Reason: l.Reason, Profiles: l.Profiles,
 		})
 	}
 	for _, t := range s.o.Agent.Sessions() {
@@ -105,6 +125,7 @@ func (s *Shell) computer(list []workspace.Workspace) *Computer {
 			Local: t.Local, Holder: t.Holder, StartedAt: t.StartedAt, Cols: t.Cols, Rows: t.Rows,
 		})
 	}
+	c.Profiles = s.profiles(owner)
 	return c
 }
 
@@ -425,6 +446,7 @@ func (s *Shell) computerRoutes(mux *http.ServeMux) {
 		})
 	}
 	mux.HandleFunc("GET /api/computer/sessions/{id}/terminal", s.serveTerminal)
+	s.profileRoutes(mux)
 }
 
 // serveTerminal streams the output of a terminal and takes what the user types. Every

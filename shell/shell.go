@@ -58,6 +58,8 @@ type Options struct {
 	Agent        Agent
 	AgentProblem string
 	Computer     string
+	// Logins is nil where the logins of AI programs can not be looked at.
+	Logins Logins
 	// Risks looks for ways to administrator rights here without a question to the user.
 	Risks func(context.Context) agent.Risks
 	// Releases is the address that says which version is the newest.
@@ -89,6 +91,11 @@ type Shell struct {
 
 	// names are the present names of servers, by id. This computer is one of them.
 	names map[string]string
+
+	// logins are what the AI programs said last, and signing is the login that goes on.
+	logins   map[Place]Login
+	checking bool
+	signing  *signing
 
 	done        chan struct{}
 	unsubscribe func()

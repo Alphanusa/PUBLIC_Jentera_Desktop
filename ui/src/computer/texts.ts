@@ -3,7 +3,8 @@
  * can change without touching the screens.
  */
 import type { IconName } from '#web/lib/ui/icons.ts';
-import type { Link, LocalSession, Workspace } from '../app.svelte.ts';
+import type { Tone } from '#web/lib/ui/tone.ts';
+import type { Link, LocalSession, Profile, Workspace } from '../app.svelte.ts';
 
 /** What the user is asked before something happens on this computer. */
 export type Question =
@@ -74,6 +75,29 @@ export function warnings(risks: Risks, system: string): { title: string; text: s
 		found.push({ title: 'Akunmu bisa memakai Docker', text: 'Lewat Docker, AI bisa mengubah apa saja di komputer ini tanpa popup persetujuan.' });
 	}
 	return found;
+}
+
+export const programs = { codex: 'Codex', claude: 'Claude Code' };
+
+/** What a profile is called, such as "Claude Code bawaan" and "Claude Code, Kantor". */
+export const profileName = ({ provider, name, own }: Profile) => (own ? `${programs[provider]} bawaan` : `${programs[provider]}, ${name}`);
+
+/** Who is signed in to a profile. */
+export function signedIn({ provider, own, login }: Profile): { tone: Tone; icon: IconName; label: string } {
+	switch (login?.status) {
+		case undefined:
+			return { tone: 'neutral', icon: 'hourglass_top', label: 'Login belum dicek' };
+		case 'logged_in': {
+			const who = [login.email && `sebagai ${login.email}`, login.plan && `paket ${login.plan}`].filter(Boolean).join(', ');
+			return { tone: 'success', icon: 'check_circle', label: who ? `Login ${who}` : 'Sudah login' };
+		}
+		case 'cli_missing':
+			return { tone: 'neutral', icon: 'download', label: `${programs[provider]} belum terpasang di komputer ini` };
+		case 'unknown':
+			return { tone: 'warning', icon: 'help', label: 'Login tidak bisa dicek' };
+		default:
+			return { tone: 'warning', icon: 'logout', label: own ? `Belum login. Jalankan ${provider} di terminal komputer ini` : 'Belum login' };
+	}
 }
 
 /** Who has the control of a terminal. */

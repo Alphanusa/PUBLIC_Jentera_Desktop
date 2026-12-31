@@ -22,6 +22,8 @@ export type Link = {
 	allowed: boolean;
 	status: 'off' | 'connecting' | 'connected' | 'disconnected' | 'replaced' | 'removed';
 	reason: string;
+	/** Whether it follows the profiles here. An older Jentera uses the logins that were here already. */
+	profiles: boolean;
 };
 /** A terminal that a workspace opened on this computer. */
 export type LocalSession = {
@@ -39,7 +41,31 @@ export type LocalSession = {
 	cols: number;
 	rows: number;
 };
-export type Computer = { name: string; problem: string; links: Link[]; sessions: LocalSession[] };
+/** A login of Codex or Claude Code on this computer. */
+export type Profile = {
+	id: string;
+	provider: 'codex' | 'claude';
+	name: string;
+	/** The login that was here without Jentera, which never changes it. */
+	own: boolean;
+	note: string;
+	ask_first: boolean;
+	/** The workspaces that may use it. */
+	workspaces: string[];
+	/** Null before the program was asked. */
+	login: { installed: boolean; status: 'logged_in' | 'logged_out' | 'cli_missing' | 'unknown'; email: string; plan: string } | null;
+};
+export type Computer = {
+	name: string;
+	problem: string;
+	links: Link[];
+	sessions: LocalSession[];
+	/** In the order in which AI prefers them. */
+	profiles: Profile[];
+	checking: boolean;
+	/** The login that waits for the user, or that failed. The link is empty until the program gave it. */
+	signing_in: { profile: string; link: string; error: string } | null;
+};
 export type Settings = { notifications: boolean; autostart: boolean; keep_running: boolean };
 export type State = {
 	workspaces: Workspace[];
