@@ -58,6 +58,9 @@ type Options struct {
 	Returned func()
 	// Asked hears of approvals that wait for the user and that it has not been told of.
 	Asked func([]Approval)
+	// Wanted hears of requests of AI apps for more access that wait for the user and that it
+	// has not been told of. The Local workspace tells of those itself.
+	Wanted func([]Access)
 	// Servers hears the present names of servers, by id.
 	Servers func(names map[string]string)
 	Log     *slog.Logger

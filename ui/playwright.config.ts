@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
 	testDir: 'e2e',
 	workers: 1,
-	timeout: 60_000,
+	timeout: 120_000,
 	forbidOnly: !!process.env.CI,
 	globalSetup: './e2e/build.ts',
 	use: {

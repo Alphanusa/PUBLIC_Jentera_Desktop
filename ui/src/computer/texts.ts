@@ -59,6 +59,23 @@ export function standing(workspace: Workspace, link: Link | undefined, running: 
 	}
 }
 
+/** Ways to administrator rights on this computer that no popup asks about. */
+export type Risks = { admin: boolean; docker: boolean };
+
+export function warnings(risks: Risks, system: string): { title: string; text: string }[] {
+	const found = [];
+	if (risks.admin) {
+		found.push({
+			title: system === 'windows' ? 'Popup persetujuan Windows sedang dimatikan' : 'Akunmu bisa sudo tanpa password',
+			text: 'AI bisa mengubah apa saja di komputer ini tanpa popup persetujuan.'
+		});
+	}
+	if (risks.docker) {
+		found.push({ title: 'Akunmu bisa memakai Docker', text: 'Lewat Docker, AI bisa mengubah apa saja di komputer ini tanpa popup persetujuan.' });
+	}
+	return found;
+}
+
 /** Who has the control of a terminal. */
 export function controller(session: LocalSession, workspace: string): string {
 	if (session.local) return 'Dikendalikan kamu';

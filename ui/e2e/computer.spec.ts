@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App, expect, jentera, test } from './app.ts';
 
@@ -35,8 +35,8 @@ test('a workspace controls this computer only while the user allows it', async (
 	await expect(allow).toBeChecked();
 
 	const mine = async () => (await app.ask<Server[]>('Kantor', 'GET', 'servers')).find((s) => s.name.startsWith(name));
+	await expect.poll(mine).toMatchObject({ name, description: 'Laptop uji', status: 'connected' });
 	const server = (await mine())!;
-	expect(server).toMatchObject({ name, description: 'Laptop uji', status: 'connected' });
 
 	const open = (title: string) =>
 		app.ask<Session>('Kantor', 'POST', 'sessions', { server_id: server.id, name: title, purpose: 'Mencoba installer baru', working_directory: app.dir });
@@ -127,7 +127,9 @@ test('the tray asks before it stops something, and quitting waits for an answer'
 	await page.getByLabel('Nama komputer').fill(name);
 	await page.getByRole('button', { name: 'Izinkan', exact: true }).click();
 	await expect(page.getByText(`tampil sebagai ${name}`)).toBeVisible();
-	const server = (await app.ask<Server[]>('Kantor', 'GET', 'servers')).find((s) => s.name === name)!;
+	const mine = async () => (await app.ask<Server[]>('Kantor', 'GET', 'servers')).find((s) => s.name === name);
+	await expect.poll(mine).toMatchObject({ status: 'connected' });
+	const server = (await mine())!;
 	await app.ask('Kantor', 'POST', 'sessions', { server_id: server.id, name: 'Satu', working_directory: app.dir });
 	await expect(page.getByText('1 sesi berjalan')).toBeVisible();
 
@@ -229,3 +231,25 @@ async function loginProvider() {
 	const answer = await fetch(`${jentera}/v1/auth/login`, { redirect: 'manual' });
 	return answer.headers.get('location')!;
 }
+
+test('ways around the popup for administrator rights are named first', async ({ app, context }) => {
+	// On Linux this is all that the check for sudo without a password looks at.
+	const tools = mkdtempSync(join(tmpdir(), 'jentera-sudo-'));
+	writeFileSync(join(tools, 'sudo'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+	const risky = new App({ PATH: `${tools}:${process.env.PATH}` });
+	risky.page = await context.newPage();
+	try {
+		for (const [one, warned] of [[app, false], [risky, true]] as const) {
+			if (one === risky) await one.page.goto(await one.said('alamat'));
+			await one.add('Kantor', 'admin');
+			await one.page.getByRole('tab', { name: 'Komputer ini' }).click();
+			await one.page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
+			await expect(one.page.getByLabel('Nama komputer')).toBeEnabled();
+			await expect(one.page.getByText('Akunmu bisa sudo tanpa password')).toBeVisible({ visible: warned });
+			await shot(one, warned ? '10-sudo-tanpa-password' : '11-tanpa-risiko');
+		}
+	} finally {
+		risky.stop();
+		rmSync(tools, { recursive: true });
+	}
+});

@@ -15,8 +15,8 @@ export class App {
 	page!: Page;
 	#process: ChildProcess;
 
-	constructor() {
-		this.#process = spawn(program, { env: { ...process.env, JENTERA_DATA: this.dir, JENTERA_TEST_KOMPUTER: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
+	constructor(env: Record<string, string> = {}) {
+		this.#process = spawn(program, { env: { ...process.env, JENTERA_DATA: this.dir, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
 		createInterface({ input: this.#process.stdout! }).on('line', (line) => this.lines.push(line));
 	}
 
@@ -51,11 +51,17 @@ export class App {
 		await expect(page.getByRole('heading', { name: 'Selesaikan login di browser' })).toBeVisible();
 		const browser = await page.context().browser()!.newContext();
 		const login = await browser.newPage();
-		const address = await this.said('browser');
-		// Jentera limits how often someone can start to log in.
-		await expect(async () => expect((await login.goto(address))!.status()).not.toBe(429)).toPass({ timeout: 40_000 });
-		await login.getByRole('link', { name: user, exact: true }).click();
-		await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+		// Jentera limits how many steps of a login someone can take in a minute.
+		const slow = page.getByText('Too many requests');
+		const tab = page.getByRole('tab', { name });
+		await expect(async () => {
+			if (await slow.isVisible()) await page.getByRole('button', { name: 'Buka browser lagi' }).click();
+			expect((await login.goto(await this.said('browser')))!.status()).not.toBe(429);
+			await login.getByRole('link', { name: user, exact: true }).click();
+			await expect(slow.or(tab).or(page.getByText('Login berhasil, tetapi'))).toBeVisible();
+			await expect(slow).toBeHidden({ timeout: 1 });
+		}).toPass({ timeout: 80_000, intervals: [5000] });
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
 		await browser.close();
 	}
 

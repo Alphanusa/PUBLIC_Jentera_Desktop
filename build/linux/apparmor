@@ -1,0 +1,10 @@
+# Ubuntu lets only programs with a profile create user namespaces, which the sandbox around
+# web pages in WebKitGTK needs. This profile allows that and restricts nothing.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile jentera /opt/jentera/jentera flags=(unconfined) {
+  userns,
+
+  include if exists <local/jentera>
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# Otherwise the profile only counts after the next start of the computer.
+if [ "$1" = configure ] && aa-enabled --quiet 2>/dev/null; then
+  apparmor_parser --replace --write-cache /etc/apparmor.d/jentera || true
+fi

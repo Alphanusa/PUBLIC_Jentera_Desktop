@@ -73,7 +73,7 @@ func start(dir string, native shell.Native, secrets gateway.Secrets, log *slog.L
 	control, stopControl, err := startAgent(filepath.Join(dir, "komputer"), secrets, log)
 	switch {
 	case control != nil:
-		stopAgent, options.Agent = stopControl, control
+		stopAgent, options.Agent, options.Risks = stopControl, control, agent.FindRisks
 		if err != nil {
 			options.AgentProblem = shell.Sentence(err)
 		}
@@ -206,8 +206,7 @@ func noSecret(err error) error {
 // startAgent connects this computer to the workspaces that may control it. It returns nil
 // where that is not possible, and an agent with an error when it can not connect now.
 func startAgent(dir string, secrets gateway.Secrets, log *slog.Logger) (a *agent.Agent, stop func(), err error) {
-	// The agent itself also runs elsewhere, but only for tests.
-	if !agent.Supported() && os.Getenv("JENTERA_TEST_KOMPUTER") == "" {
+	if !agent.Supported() {
 		return nil, nil, nil
 	}
 	program, err := os.Executable()

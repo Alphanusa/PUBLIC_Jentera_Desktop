@@ -4,13 +4,15 @@
 	import Dialog from '#web/lib/ui/Dialog.svelte';
 	import Field from '#web/lib/ui/Field.svelte';
 	import { Failure, messageOf, send, type Workspace } from '../app.svelte.ts';
+	import { warnings, type Risks } from './texts.ts';
 
 	/** Allows a workspace to control this computer, or only changes how it appears there. */
-	type Props = { workspace: Workspace; computer: string; describing: boolean; onclose: () => void };
-	let { workspace, computer, describing, onclose }: Props = $props();
+	type Props = { workspace: Workspace; computer: string; system: string; describing: boolean; onclose: () => void };
+	let { workspace, computer, system, describing, onclose }: Props = $props();
 	// svelte-ignore state_referenced_locally
 	let name = $state(computer);
 	let description = $state('');
+	let risks = $state<Risks>({ admin: false, docker: false });
 	let busy = $state(true);
 	let failure = $state<string>();
 	/** The name of another entry in the workspace, which may be this computer from before. */
@@ -20,7 +22,7 @@
 
 	void (async () => {
 		try {
-			({ name, description } = await send<{ name: string; description: string }>('GET', path));
+			({ name, description, ...risks } = await send<{ name: string; description: string } & Risks>('GET', path));
 		} catch (error) {
 			failure = messageOf(error);
 		} finally {
@@ -48,6 +50,9 @@
 		<Alert tone="warning" title="AI memakai akunmu di komputer ini">
 			AI bisa membaca dan mengubah semua file akun itu, termasuk data browser, chat, dan login tersimpan.
 		</Alert>
+		{#each warnings(risks, system) as warning (warning.title)}
+			<Alert tone="danger" title={warning.title}>{warning.text}</Alert>
+		{/each}
 	{/if}
 	<form id="izinkan" class="stack" onsubmit={(e) => { e.preventDefault(); void save(false); }}>
 		<Field label="Nama komputer" hint="Diambil dari nama komputer, boleh diganti" error={taken && `Nama itu sudah dipakai di ${workspace.name}. Pakai nama lain.`}
