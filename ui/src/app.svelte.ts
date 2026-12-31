@@ -13,6 +13,8 @@ export type Workspace = {
 	pending: number;
 	/** Who is signed in. Empty until the server said so. */
 	user: string;
+	/** How many files of its servers are open in an editor on this computer. */
+	editing: number;
 };
 /** A workspace that knows this computer. */
 export type Link = {
@@ -69,7 +71,7 @@ export type Computer = {
 	/** The login that waits for the user, or that failed. The link is empty until the program gave it. */
 	signing_in: { profile: string; link: string; error: string } | null;
 };
-export type Settings = { notifications: boolean; autostart: boolean; keep_running: boolean };
+export type Settings = { notifications: boolean; autostart: boolean; keep_running: boolean; /** The path of a program, or empty for the first of `editors`. */ editor: string };
 export type State = {
 	workspaces: Workspace[];
 	adding: Workspace | null;
@@ -82,6 +84,8 @@ export type State = {
 	system: string;
 	version: string;
 	settings: Settings;
+	/** Text editors that were found on this computer, the best first. */
+	editors: { name: string; path: string }[];
 };
 /** Shows a page of a workspace, or asks something. The tray sends these. */
 export type Order = { workspace: string; path: string; dialog: '' | 'allow' | 'forbid' | 'stop' | 'quit' };

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -77,13 +78,25 @@ func (d *desktop) SetAutostart(on bool) error {
 }
 
 func (d *desktop) PickFolder(title, start string) (string, error) {
-	folder, err := d.app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(true).
-		SetTitle(title).SetButtonText("Pilih").SetDirectory(start).AttachToWindow(d.window).PromptForSingleSelection()
-	// The error of Wails for this on Windows is in a package of its own.
+	return picked(d.app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(true).
+		SetTitle(title).SetButtonText("Pilih").SetDirectory(start).AttachToWindow(d.window).PromptForSingleSelection())
+}
+
+func (d *desktop) PickProgram(title string) (string, error) {
+	dialog := d.app.Dialog.OpenFile().CanChooseFiles(true).SetTitle(title).SetButtonText("Pilih").AttachToWindow(d.window)
+	if runtime.GOOS == "windows" {
+		dialog.AddFilter("Program", "*.exe")
+	}
+	return picked(dialog.PromptForSingleSelection())
+}
+
+// picked tells apart that the user chose nothing. The error of Wails for that on Windows is
+// in a package of its own.
+func picked(path string, err error) (string, error) {
 	if err != nil && strings.Contains(err.Error(), "cancelled by user") {
 		return "", nil
 	}
-	return folder, err
+	return path, err
 }
 
 func (d *desktop) Notify(n shell.Notification) {

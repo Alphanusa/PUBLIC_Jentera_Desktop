@@ -81,4 +81,4 @@ jobs:
         run: scripts/build without-local
       # The rest needs the built screens.
       - shell: bash
-        run: go test -modfile=dist/without-local.mod ./gateway ./secret ./shell ./stdio ./workspace
+        run: go test -modfile=dist/without-local.mod ./editor ./gateway ./secret ./shell ./stdio ./workspace

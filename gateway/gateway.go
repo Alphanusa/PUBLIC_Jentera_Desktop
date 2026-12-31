@@ -63,6 +63,8 @@ type Options struct {
 	Wanted func([]Access)
 	// Servers hears the present names of servers, by id.
 	Servers func(names map[string]string)
+	// Editing opens files of servers in an editor on this computer.
+	Editing Editing
 	Log     *slog.Logger
 }
 
@@ -78,6 +80,8 @@ type State struct {
 	Pending int    `json:"pending"`
 	// User is who is signed in, as an email address or else a name.
 	User string `json:"user"`
+	// Editing counts the files of servers that are open in an editor on this computer.
+	Editing int `json:"editing"`
 }
 
 // Gateway serves one workspace.
@@ -91,6 +95,7 @@ type Gateway struct {
 	port     int
 	ctx      context.Context
 	stop     context.CancelFunc
+	edits    *edits
 
 	mu        sync.Mutex
 	token     string
@@ -130,6 +135,8 @@ func Start(o Options) (*Gateway, error) {
 		return nil, fmt.Errorf("opening a port: %w", err)
 	}
 	g.ctx, g.stop = context.WithCancel(context.Background())
+	g.edits = &edits{Editing: o.Editing, g: g}
+	g.edits.restore()
 	g.proxy = &httputil.ReverseProxy{
 		Transport:      o.Transport,
 		FlushInterval:  -1,
@@ -146,10 +153,12 @@ func Start(o Options) (*Gateway, error) {
 	return g, nil
 }
 
-// Close stops serving. The login stays in the keyring.
+// Close stops serving. The login stays in the keyring, and changed copies of files stay
+// until they are saved on their server.
 func (g *Gateway) Close() {
 	g.stop()
 	_ = g.server.Close()
+	g.edits.close()
 }
 
 // ID is the workspace's id.
@@ -166,7 +175,7 @@ func (g *Gateway) State() State {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := g.state
-	s.SigningIn = g.login.open()
+	s.SigningIn, s.Editing = g.login.open(), len(g.edits.list())
 	for _, a := range g.approvals {
 		if a.waits() {
 			s.Pending++
@@ -236,7 +245,8 @@ func (g *Gateway) serveScreens(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
-	bridge := []byte(`<script type="module" src="` + desktopPath + `bridge.js"></script></head>`)
+	// The first line tells the screens that they can ask for an editor (see edits.serve).
+	bridge := []byte(`<meta name="jentera-editor" content="` + desktopPath + `edits"><script type="module" src="` + desktopPath + `bridge.js"></script></head>`)
 	_, _ = w.Write(bytes.Replace(document, []byte("</head>"), bridge, 1))
 }
 
@@ -260,6 +270,10 @@ func (g *Gateway) serveTheme(w http.ResponseWriter) {
 }
 
 func (g *Gateway) serveDesktop(w http.ResponseWriter, r *http.Request) {
+	if id, ok := strings.CutPrefix(r.URL.Path, desktopPath+"edits"); ok {
+		g.edits.serve(w, r, strings.TrimPrefix(id, "/"))
+		return
+	}
 	switch r.Method + " " + strings.TrimPrefix(r.URL.Path, desktopPath) {
 	case "GET bridge.js":
 		shell, _ := json.Marshal(g.o.Shell())

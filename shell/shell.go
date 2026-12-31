@@ -13,6 +13,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +23,7 @@ import (
 
 	"github.com/alphanusa/public_jentera_agent/windows/agent"
 
+	"github.com/alphanusa/public_jentera_desktop/editor"
 	"github.com/alphanusa/public_jentera_desktop/gateway"
 	"github.com/alphanusa/public_jentera_desktop/workspace"
 )
@@ -38,6 +42,8 @@ type Native interface {
 	SetAutostart(on bool) error
 	// PickFolder lets the user choose a folder, and returns "" when they do not.
 	PickFolder(title, start string) (string, error)
+	// PickProgram lets the user choose a program in the same way.
+	PickProgram(title string) (string, error)
 }
 
 // Notification is a message outside the window. A click opens Path in Workspace.
@@ -64,6 +70,8 @@ type Options struct {
 	Logins Logins
 	// Risks looks for ways to administrator rights here without a question to the user.
 	Risks func(context.Context) agent.Risks
+	// EditDir holds copies of files of servers while they are open in an editor.
+	EditDir string
 	// Releases is the address that says which version is the newest.
 	Releases string
 	Device   string
@@ -188,6 +196,7 @@ func (s *Shell) gate(w workspace.Workspace) (*gateway.Gateway, error) {
 		Asked:       func(list []gateway.Approval) { s.notify(w.ID, list) },
 		Wanted:      func(list []gateway.Access) { s.wanted(w.ID, list) },
 		Servers:     s.named,
+		Editing:     s.editing(w.ID),
 		Log:         s.o.Log,
 	}
 	if w.ID == workspace.LocalID {
@@ -363,6 +372,9 @@ func (s *Shell) Remove(ctx context.Context, id string) error {
 	s.tell()
 	gate.SignOut(ctx)
 	gate.Close()
+	if err := os.RemoveAll(filepath.Join(s.o.EditDir, id)); err != nil {
+		s.o.Log.Error("deleting copies of files failed", "error", err)
+	}
 	return nil
 }
 
@@ -412,9 +424,11 @@ func (s *Shell) Ask(dialog, id string) {
 	s.o.Native.ShowWindow()
 }
 
-// Quit ends the app, after a question when that stops terminals on this computer.
+// Quit ends the app, after a question when that stops terminals on this computer, or leaves
+// an editor with a file that no longer goes back to its server.
 func (s *Shell) Quit() {
-	if s.State().Computer.Running() > 0 {
+	state := s.State()
+	if state.Computer.Running() > 0 || slices.ContainsFunc(state.Workspaces, func(v View) bool { return v.Editing > 0 }) {
 		s.Ask("quit", "")
 		return
 	}
@@ -438,7 +452,12 @@ func (s *Shell) SetMaximised(on bool) {
 // SetSettings changes the app's settings.
 func (s *Shell) SetSettings(v Settings) error {
 	settings := s.o.Store.Settings()
-	settings.Notifications, settings.KeepRunning = v.Notifications, v.KeepRunning
+	if v.Editor != settings.Editor && v.Editor != "" {
+		if err := editor.Check(v.Editor); err != nil {
+			return err
+		}
+	}
+	settings.Notifications, settings.KeepRunning, settings.Editor = v.Notifications, v.KeepRunning, v.Editor
 	if err := s.o.Store.SetSettings(settings); err != nil {
 		return err
 	}

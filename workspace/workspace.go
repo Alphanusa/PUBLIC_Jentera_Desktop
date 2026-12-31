@@ -41,6 +41,8 @@ type Settings struct {
 	KeepRunning bool `json:"keep_running"`
 	// Theme is "system", "light", or "dark", for every workspace.
 	Theme string `json:"theme"`
+	// Editor is the program that opens files of servers, or "" for the best one found.
+	Editor string `json:"editor"`
 }
 
 type file struct {

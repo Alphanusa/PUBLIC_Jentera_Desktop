@@ -4,7 +4,7 @@
 // its pages with a browser: go build -tags headless. It prints the address of the window,
 // and the addresses that the app would open in the browser, one per line. Lines on its
 // input do what the tray does: "tanya <dialog> [workspace]" or "keluar". "folder [path]"
-// answers the next question for a folder.
+// answers the next question for a folder or a program.
 package main
 
 import (
@@ -34,6 +34,7 @@ func (h *headless) PickFolder(_, start string) (string, error) {
 	fmt.Println("pilih", start)
 	return <-h.folder, nil
 }
+func (h *headless) PickProgram(string) (string, error) { return h.PickFolder("", "program") }
 func (h *headless) Window(action string) {
 	fmt.Println("tombol", action)
 	if action == "quit" {
