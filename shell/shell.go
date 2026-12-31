@@ -328,7 +328,7 @@ func (s *Shell) changed(id string) {
 	s.tell()
 }
 
-// Rename changes the name on the tab.
+// Rename changes the name in the workspace picker.
 func (s *Shell) Rename(id, name string) error {
 	w, ok := s.o.Store.Get(id)
 	if !ok {
@@ -378,7 +378,7 @@ func (s *Shell) gateOf(id string) (*gateway.Gateway, error) {
 	return nil, errUnknown
 }
 
-// Activate tells which tab the user looks at.
+// Activate tells which workspace or page the user looks at.
 func (s *Shell) Activate(id string) error {
 	s.mu.Lock()
 	_, ok := s.gates[id]

@@ -35,7 +35,7 @@
 	<form id="tambah" class="stack" onsubmit={add}>
 		<Field label="Alamat Jentera" hint="Minta ke admin kalau belum tahu" bind:value={address}
 			placeholder="https://jentera.contoh.id" autocomplete="off" spellcheck="false" inputmode="url" required />
-		<Field label="Nama workspace" hint="Tampil di tab, boleh diganti" bind:value={name}
+		<Field label="Nama workspace" hint="Tampil di daftar workspace, boleh diganti" bind:value={name}
 			placeholder="Kantor" maxlength={40} autocomplete="off" required />
 	</form>
 	{#if failure}

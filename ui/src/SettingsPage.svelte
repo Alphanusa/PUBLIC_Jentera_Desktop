@@ -2,6 +2,7 @@
 	import Alert from '#web/lib/ui/Alert.svelte';
 	import Button from '#web/lib/ui/Button.svelte';
 	import ProjectFolder from './computer/ProjectFolder.svelte';
+	import Mark from './Mark.svelte';
 	import Page from './Page.svelte';
 	import Switch from './Switch.svelte';
 	import { messageOf, send, type Settings, type State, type Workspace } from './app.svelte.ts';
@@ -36,7 +37,7 @@
 	}
 </script>
 
-<Page title="Pengaturan aplikasi" subtitle={app.computer ? 'Hanya berlaku di komputer ini. Dibuka dari tab Komputer ini.' : 'Hanya berlaku di komputer ini.'}>
+<Page title="Pengaturan aplikasi" subtitle="Hanya berlaku di komputer ini.">
 	{#if failure}<Alert tone="danger" title={failure} />{/if}
 	<div class="panel stack">
 		<h2>Aplikasi</h2>
@@ -55,7 +56,7 @@
 		{#each servers as workspace (workspace.id)}
 			<div class="line">
 				<div class="about">
-					<strong><span class="square" style:background="var(--workspace-{workspace.color})"></span>{workspace.name}</strong>
+					<strong><Mark {workspace} />{workspace.name}</strong>
 					<span class="muted small">{workspace.host}, {!workspace.signed_in ? 'belum login' : workspace.user ? `login sebagai ${workspace.user}` : 'sudah login'}</span>
 				</div>
 				<Button kind="ghost" icon="edit" aria-label="Ubah nama {workspace.name}" onclick={() => onedit(workspace, false)}>Ubah nama</Button>
@@ -84,6 +85,5 @@
 	.line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 	.about { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 	strong { display: flex; align-items: center; gap: var(--space-2); font: 600 12px/1.4 var(--font-sans); }
-	.square { flex: none; width: 10px; height: 10px; }
 	.small { font-size: 12px; line-height: 1.4; }
 </style>

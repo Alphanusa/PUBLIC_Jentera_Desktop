@@ -31,18 +31,20 @@ async function shot(name) {
 }
 
 async function login() {
-	await page.getByRole('button', { name: 'Tambah workspace' }).first().click();
+	await page.getByRole('button', { name: 'Workspace Lokal' }).click();
+	await shot('1-pemilih-workspace');
+	await page.getByRole('menuitem', { name: 'Tambah workspace' }).click();
 	await page.getByLabel('Alamat Jentera').fill(address);
 	await page.getByLabel('Nama workspace').fill('Kantor');
 	await page.getByRole('button', { name: 'Login lewat browser' }).click();
-	await expect(page.getByRole('tab', { name: 'Kantor' })).toHaveAttribute('aria-selected', 'true', { timeout: 90_000 });
+	await expect(page.getByRole('button', { name: 'Workspace Kantor', exact: true })).toBeVisible({ timeout: 90_000 });
 	step('login lewat browser');
 }
 
 /** Tray and notifications, as the account that owns the desktop. */
 async function tray() {
 	await login();
-	await page.getByRole('tab', { name: 'Komputer ini' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	await page.getByText('Komputer ini belum bisa dikontrol').waitFor();
 	await shot('7-administrator');
 
@@ -90,7 +92,7 @@ async function use() {
 	await login();
 	await shot('2-login');
 
-	await page.getByRole('tab', { name: 'Komputer ini' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	await page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
 	await expect(page.getByLabel('Nama komputer')).toBeEnabled();
 	step(`nama komputer: ${await page.getByLabel('Nama komputer').inputValue()}`);
@@ -123,7 +125,7 @@ async function use() {
 }
 
 try {
-	await page.getByRole('tab', { name: 'Lokal' }).waitFor();
+	await page.getByRole('button', { name: 'Workspace Lokal' }).waitFor();
 	await (part === 'tray' ? tray() : use());
 } catch (e) {
 	step(`GAGAL ${e}`);

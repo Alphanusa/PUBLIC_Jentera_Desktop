@@ -52,7 +52,7 @@ type Agent interface {
 	SetProjectFolder(path string) error
 }
 
-// Computer is what the "Komputer ini" tab shows.
+// Computer is what the "Komputer ini" page shows.
 type Computer struct {
 	// Name is the name that the system has for this computer.
 	Name string `json:"name"`
