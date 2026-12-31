@@ -73,7 +73,7 @@ async function pickFolder() {
 		await pick.click();
 		await wait(3000);
 		screen('2-pilih-folder');
-		powershell('folder', 'Pilih folder project untuk AI', ...folder);
+		step(`dialog folder: ${powershell('folder', 'Pilih folder project untuk AI', ...folder)}`);
 		await expect(pick).toBeEnabled();
 		await expect(page.getByText('Pemilih folder tidak bisa dibuka')).toBeHidden();
 	};
@@ -126,7 +126,7 @@ try {
 	await page.getByRole('tab', { name: 'Lokal' }).waitFor();
 	await (part === 'tray' ? tray() : use());
 } catch (e) {
-	step(`GAGAL ${e}`);
+	step(`GAGAL ${e} ${e.stdout ?? ''}`);
 	step(`di layar: ${await page.locator('body').innerText().catch(String)}`);
 	await shot('gagal');
 	process.exit(1);
