@@ -27,6 +27,9 @@ if [ -n "${WITHOUT_LOCAL:-}" ]; then
   without_local
   export GOFLAGS=-modfile=dist/without-local.mod
 fi
+# Two modules come from this repository. When Go fetches both at once, git can fail with
+# "shallow file has changed since we read it", so the first one goes ahead.
+go mod download github.com/alphanusa/public_jentera_agent
 
 prepare() {
   [ -d frontend/node_modules ] || npm --prefix frontend ci

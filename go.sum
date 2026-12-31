@@ -4,10 +4,10 @@ github.com/SherClockHolmes/webpush-go v1.4.0 h1:ocnzNKWN23T9nvHi6IfyrQjkIc0oJWv1
 github.com/SherClockHolmes/webpush-go v1.4.0/go.mod h1:XSq8pKX11vNV8MJEMwjrlTkxhAj1zKfxmyhdV7Pd6UA=
 github.com/alphanusa/public_jentera_agent v0.0.0-20261230180555-23f45f97ad9a h1:55gND2WvSnDniGEhXVXiOB4pQa0APuGFtJ2hyJZ/dQI=
 github.com/alphanusa/public_jentera_agent v0.0.0-20261230180555-23f45f97ad9a/go.mod h1:SP3D+D+TU/0I2ArUrc+sgdgLudCkGX1wlUlBN3zZZQE=
-github.com/alphanusa/public_jentera_agent/windows v0.0.0-20261231024450-ba13b3824daf h1:LEqETBn+NU/uk97UmC28V6GTYqS2vn4ky7RDtGGlXA8=
-github.com/alphanusa/public_jentera_agent/windows v0.0.0-20261231024450-ba13b3824daf/go.mod h1:xbcRxwlEBRIzHSKPlxTRfyj81EywJZ9YOKIxCuyGNUE=
-github.com/alphanusa/public_jentera_be v0.0.0-20261231030309-ab2ca3cee8a9 h1:o3iV2jNTXCYzREUotESh4FDVTb2fGNnbpyPm3EyJDFE=
-github.com/alphanusa/public_jentera_be v0.0.0-20261231030309-ab2ca3cee8a9/go.mod h1:Nornm4+uUFem74BB/ThNx/FCrfRad9EmZpHwR9thkuI=
+github.com/alphanusa/public_jentera_agent/windows v0.0.0-20261231025513-c8b9952fff74 h1:XZMDesx8Ll2ktVG4gLqIYJdJ4jCdrE1QsqrmD4oLkY4=
+github.com/alphanusa/public_jentera_agent/windows v0.0.0-20261231025513-c8b9952fff74/go.mod h1:xbcRxwlEBRIzHSKPlxTRfyj81EywJZ9YOKIxCuyGNUE=
+github.com/alphanusa/public_jentera_be v0.0.0-20261231031509-c7e1fc400ad0 h1:jaM97UsrIbUgEIVw5lejjt/JZz7X0SDrGZnpt0P9MtQ=
+github.com/alphanusa/public_jentera_be v0.0.0-20261231031509-c7e1fc400ad0/go.mod h1:Nornm4+uUFem74BB/ThNx/FCrfRad9EmZpHwR9thkuI=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=

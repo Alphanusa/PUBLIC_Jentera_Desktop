@@ -6,6 +6,7 @@
 	import Page from '../Page.svelte';
 	import Switch from '../Switch.svelte';
 	import { messageOf, send, type Computer, type LocalSession, type State } from '../app.svelte.ts';
+	import Profiles from './Profiles.svelte';
 	import TerminalPage from './TerminalPage.svelte';
 	import { controller, since, standing, work, type Question } from './texts.ts';
 
@@ -88,6 +89,8 @@
 				</ul>
 			</div>
 		{/if}
+
+		{#if servers.length > 0}<Profiles {computer} workspaces={servers} />{/if}
 
 		{#if running.length > 0}
 			<div class="panel">

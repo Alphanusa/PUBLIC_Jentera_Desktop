@@ -74,6 +74,7 @@ func start(dir string, native shell.Native, secrets gateway.Secrets, log *slog.L
 	switch {
 	case control != nil:
 		stopAgent, options.Agent, options.Risks = stopControl, control, agent.FindRisks
+		options.Logins = logins{local.Logins(func(ctx context.Context, c local.Command) int { return control.Run(ctx, agent.Command(c)) })}
 		if err != nil {
 			options.AgentProblem = shell.Sentence(err)
 		}
@@ -173,6 +174,36 @@ func startLocal(dir, computer string, secrets gateway.Secrets, window *atomic.Po
 		},
 		Notify: tell,
 	})
+}
+
+// logins are those of Codex and Claude Code on this computer.
+type logins struct {
+	here interface {
+		Look(ctx context.Context, places []local.Place) (map[local.Place]local.Login, error)
+		Login(ctx context.Context, at local.Place, code <-chan string, show func(link string)) error
+		Logout(ctx context.Context, at local.Place) error
+	}
+}
+
+func (l logins) Look(ctx context.Context, places []shell.Place) (map[shell.Place]shell.Login, error) {
+	ask := make([]local.Place, len(places))
+	for i, at := range places {
+		ask[i] = local.Place(at)
+	}
+	found, err := l.here.Look(ctx, ask)
+	all := make(map[shell.Place]shell.Login, len(found))
+	for at, login := range found {
+		all[shell.Place(at)] = shell.Login(login)
+	}
+	return all, err
+}
+
+func (l logins) Login(ctx context.Context, at shell.Place, code <-chan string, show func(link string)) error {
+	return l.here.Login(ctx, local.Place(at), code, show)
+}
+
+func (l logins) Logout(ctx context.Context, at shell.Place) error {
+	return l.here.Logout(ctx, local.Place(at))
 }
 
 // person is the name of whoever uses this account.

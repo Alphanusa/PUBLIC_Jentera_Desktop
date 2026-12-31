@@ -5,6 +5,7 @@ Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.i
 - **Workspace Lokal** langsung terbuka tanpa login dan tanpa server Jentera. Datanya hanya ada di komputer ini.
 - **Beberapa workspace** untuk Jentera kantor atau server Jentera milik sendiri. Tiap workspace punya login, data, dan tab sendiri.
 - **Komputer ini**: pilih workspace mana yang boleh membuka terminal di komputer ini, lihat sesinya, ambil alih, atau hentikan. Awalnya semua mati.
+- **Profil AI**: pilih login Codex dan Claude Code mana yang boleh dipakai tiap workspace di komputer ini, urutannya, dan mana yang harus ditanyakan dulu.
 - **Folder project**: tempat AI menaruh pekerjaannya di komputer ini, satu folder per project. Bawaannya `projects` di folder akunmu. Pilih saat mengizinkan workspace, atau nanti di Pengaturan. Folder lama tidak ikut dipindah, dan AI tetap bisa membuka folder lain milik akunmu.
 - **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI meminta izin.
 
@@ -47,13 +48,25 @@ codex mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
 
 Program itu hanya meneruskan ke aplikasi Jentera yang sedang terbuka, jadi Jentera harus terbuka lebih dulu. Saat aplikasi AI pertama kali memakai tool, Jentera bertanya server, folder, dan kemampuan apa yang boleh dipakai.
 
+## Profil AI
+
+Halaman **Komputer ini** punya bagian **Profil AI**:
+
+- **Bawaan** adalah login Codex atau Claude Code yang sudah ada di komputer ini. Jentera hanya membacanya dan tidak pernah mengubahnya.
+- **Tambah profil** membuat login terpisah, misalnya "Claude kantor". Login-nya lewat browser dengan program resminya, jadi Codex atau Claude Code harus sudah terpasang.
+- Setiap profil dinyalakan sendiri untuk setiap workspace. Awalnya semua mati, termasuk Bawaan.
+- **Catatan pemakaian** dibaca kamu dan AI. **Tanya dulu sebelum dipakai** membuat AI meminta izin setiap kali mau memakai profil itu.
+
+Pengaturan ini berlaku untuk sesi AI yang dijalankan Jentera, dan bukan batas keamanan: AI yang boleh membuka terminal di komputer ini bisa menjalankan Codex atau Claude Code sendiri. Jentera di server harus versi terbaru; yang lebih lama tetap memakai Bawaan, dan aplikasi memberi tahu.
+
 ## Tempat data
 
 | Data | Tempat |
 |---|---|
 | Daftar workspace dan pengaturan | `workspace.json` |
 | Workspace Lokal (server, sesi, audit) | `lokal/jentera.db`, SQLite |
-| Workspace yang mengenal komputer ini | `komputer/pc.json` |
+| Workspace yang mengenal komputer ini, dan daftar profil AI | `komputer/pc.json` |
+| Login profil AI tambahan, ditulis oleh Codex dan Claude Code | `.jentera/ai/<ID profil>` di folder home |
 | Pintu untuk aplikasi AI di komputer ini, selama aplikasi terbuka | `mcp.sock` |
 | Catatan aplikasi | `jentera.log` |
 | Login, kunci komputer, dan kunci workspace Lokal | Credential Manager (Windows), Keychain (macOS), Secret Service (Linux) |
