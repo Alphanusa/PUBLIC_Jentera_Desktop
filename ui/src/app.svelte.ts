@@ -39,7 +39,7 @@ export type LocalSession = {
 	cols: number;
 	rows: number;
 };
-export type Computer = { name: string; problem: string; links: Link[]; sessions: LocalSession[] };
+export type Computer = { name: string; problem: string; links: Link[]; sessions: LocalSession[]; project_folder: string; in_onedrive: boolean };
 export type Settings = { notifications: boolean; autostart: boolean; keep_running: boolean };
 export type State = {
 	workspaces: Workspace[];
