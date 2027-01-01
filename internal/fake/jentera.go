@@ -201,6 +201,8 @@ func Start() *Jentera {
 	}))
 	mux.HandleFunc("GET /v1/servers/{id}/files/content", signedIn(j.files.read))
 	mux.HandleFunc("PUT /v1/servers/{id}/files/content", signedIn(j.files.write))
+	mux.HandleFunc("GET /v1/skills/{id}/files/content", signedIn(j.files.read))
+	mux.HandleFunc("PUT /v1/skills/{id}/files/content", signedIn(j.files.write))
 	mux.HandleFunc("POST /v1/servers", signedIn(j.register))
 	mux.HandleFunc("GET /v1/agent/connect", j.connect)
 	// For tests in another process, which can not call Ask.

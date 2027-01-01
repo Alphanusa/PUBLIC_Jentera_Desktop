@@ -172,6 +172,19 @@ func TestEdit(t *testing.T) {
 	}
 }
 
+func TestEditSkill(t *testing.T) {
+	t.Parallel()
+	d := newDesk(t)
+	d.jentera.SetFile("k1/SKILL.md", "Uji dulu.")
+	list, code := d.ask("POST", "", `{"server":"skill:k1","path":"SKILL.md"}`)
+	if code != "" || len(list) != 1 || list[0].Server != "skill:k1" || filepath.Base(d.opened[0]) != "SKILL.md" {
+		t.Fatal(list, code, d.opened)
+	}
+	d.save(d.opened[0], "Uji dulu, baru selesai.")
+	d.state("saved")
+	d.onServer("k1/SKILL.md", "Uji dulu, baru selesai.")
+}
+
 func TestEditConflict(t *testing.T) {
 	t.Parallel()
 	d := newDesk(t)

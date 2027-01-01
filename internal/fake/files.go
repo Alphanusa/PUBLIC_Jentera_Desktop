@@ -5,10 +5,11 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 )
 
-// files are the ones of every server, by path.
+// files are the ones of every server, by path. Those of a skill have its id in front.
 type files struct {
 	mu      sync.Mutex
 	content map[string]string
@@ -47,10 +48,18 @@ func version(content string) string {
 	return `"` + hex.EncodeToString(sum[:]) + `"`
 }
 
+func name(r *http.Request) string {
+	path := r.URL.Query().Get("path")
+	if strings.HasPrefix(r.URL.Path, "/v1/skills/") {
+		return r.PathValue("id") + "/" + path
+	}
+	return path
+}
+
 func (f *files) read(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	content, ok := f.content[r.URL.Query().Get("path")]
+	content, ok := f.content[name(r)]
 	if !ok {
 		fail(w, 404, "file_not_found", nil)
 		return
@@ -66,7 +75,7 @@ func (f *files) write(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	path, match := r.URL.Query().Get("path"), r.Header.Get("If-Match")
+	path, match := name(r), r.Header.Get("If-Match")
 	if f.status != 0 && !f.saves {
 		fail(w, f.status, f.code, nil)
 		return

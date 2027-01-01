@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/alphanusa/public_jentera_desktop/editor"
 	"github.com/alphanusa/public_jentera_desktop/gateway"
@@ -30,8 +31,11 @@ func (s *Shell) editing(id string) gateway.Editing {
 		Editor: func() string { return s.editor().Name },
 		Open:   func(file string) error { return editor.Open(s.editor().Path, file) },
 		Stuck: func(e gateway.Edit) {
-			place := url.Values{"server": {e.Server}, "path": {path.Dir(e.Path)}}
-			s.Tell(Notification{Title: brief(path.Base(e.Path)) + " belum tersimpan ke server", Body: e.Error, Workspace: id, Path: "/file?" + place.Encode()})
+			place := "/file?" + url.Values{"server": {e.Server}, "path": {path.Dir(e.Path)}}.Encode()
+			if skill, ok := strings.CutPrefix(e.Server, gateway.SkillPrefix); ok {
+				place = "/skill/" + url.PathEscape(skill)
+			}
+			s.Tell(Notification{Title: brief(path.Base(e.Path)) + " belum tersimpan ke server", Body: e.Error, Workspace: id, Path: place})
 		},
 	}
 }
