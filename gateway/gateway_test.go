@@ -37,10 +37,13 @@ type world struct {
 	asked  []string
 	wanted []string
 	theme  string
+	change func(*gateway.Options)
 }
 
-func start(t *testing.T) *world {
-	w := &world{T: t, jentera: fake.New(t), secrets: &fake.Secrets{}, guard: gateway.NewGuard(), theme: "dark"}
+func start(t *testing.T) *world { return startWith(t, func(*gateway.Options) {}) }
+
+func startWith(t *testing.T, change func(*gateway.Options)) *world {
+	w := &world{T: t, jentera: fake.New(t), secrets: &fake.Secrets{}, guard: gateway.NewGuard(), theme: "dark", change: change}
 	w.begin()
 	// The window gets its cookie from the bar, on another port of the same address.
 	jar, _ := cookiejar.New(nil)
@@ -60,8 +63,7 @@ func start(t *testing.T) *world {
 }
 
 func (w *world) begin() {
-	var err error
-	w.gate, err = gateway.Start(gateway.Options{
+	o := gateway.Options{
 		ID: "kantor", Address: w.jentera.URL, Transport: http.DefaultTransport, Screens: screens, Guard: w.guard, Secrets: w.secrets, Device: "laptop-dewi",
 		Shell: func() string { return "http://127.0.0.1:1" }, Theme: func() string { return w.theme }, SetTheme: func(m string) { w.theme = m },
 		OpenBrowser: func(address string) error {
@@ -87,8 +89,10 @@ func (w *world) begin() {
 			}
 		},
 		Log: slog.New(slog.DiscardHandler),
-	})
-	if err != nil {
+	}
+	w.change(&o)
+	var err error
+	if w.gate, err = gateway.Start(o); err != nil {
 		w.Fatal(err)
 	}
 	w.Cleanup(w.gate.Close)

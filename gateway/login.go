@@ -431,20 +431,24 @@ func Do(client *http.Client, r *http.Request, out any) error {
 	if err != nil {
 		return err
 	}
-	var parsed struct {
-		Error   string          `json:"error"`
-		Message string          `json:"message"`
-		Data    json.RawMessage `json:"data"`
-	}
-	err = json.Unmarshal(raw, &parsed)
 	if answer.StatusCode != http.StatusOK && answer.StatusCode != http.StatusCreated {
-		return &Refusal{Status: answer.StatusCode, Code: parsed.Error, Message: parsed.Message}
+		return refusal(answer.StatusCode, raw)
 	}
-	if err != nil {
+	var parsed struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return fmt.Errorf("reading the answer: %w", err)
 	}
 	if out == nil {
 		return nil
 	}
 	return json.Unmarshal(parsed.Data, out)
+}
+
+// refusal reads an answer that is not a success.
+func refusal(status int, raw []byte) *Refusal {
+	var parsed struct{ Error, Message string }
+	_ = json.Unmarshal(raw, &parsed)
+	return &Refusal{Status: status, Code: parsed.Error, Message: parsed.Message}
 }

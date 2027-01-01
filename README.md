@@ -7,6 +7,7 @@ Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.i
 - **Komputer ini**: pilih workspace mana yang boleh membuka terminal di komputer ini, lihat sesinya, ambil alih, atau hentikan. Awalnya semua mati.
 - **Profil AI**: pilih login Codex dan Claude Code mana yang boleh dipakai tiap workspace di komputer ini, urutannya, dan mana yang harus ditanyakan dulu.
 - **Folder project**: tempat AI menaruh pekerjaannya di komputer ini, satu folder per project. Bawaannya `projects` di folder akunmu. Pilih saat mengizinkan workspace, atau nanti di Pengaturan. Folder lama tidak ikut dipindah, dan AI tetap bisa membuka folder lain milik akunmu.
+- **Editor di komputer ini**: file di server bisa dibuka di VS Code atau editor lain. Setiap kali kamu menyimpan di sana, file di server ikut berubah.
 - **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI meminta izin.
 
 ## Memasang di Windows
@@ -59,6 +60,18 @@ Halaman **Komputer ini** punya bagian **Profil AI**:
 
 Pengaturan ini berlaku untuk sesi AI yang dijalankan Jentera, dan bukan batas keamanan: AI yang boleh membuka terminal di komputer ini bisa menjalankan Codex atau Claude Code sendiri. Jentera di server harus versi terbaru; yang lebih lama tetap memakai Bawaan, dan aplikasi memberi tahu.
 
+## Mengedit file server di komputer ini
+
+Di halaman **File**, buka menu sebuah file lalu pilih **Buka di VS Code**. Nama tombolnya mengikuti editor yang ditemukan: VS Code, Cursor, VSCodium, Zed, Sublime Text, Notepad++, Notepad, atau editor bawaan Linux. Editor lain bisa dipilih di **Pengaturan aplikasi**.
+
+- **Simpan seperti biasa** di editor. Aplikasi mengirimnya ke server dalam sekitar satu detik, dengan pemilik, izin, encoding, dan akhiran baris yang tetap sama.
+- **Kalau file berubah di server** sejak dibuka, misalnya oleh AI, aplikasi tidak menimpanya. Kamu memilih versimu atau versi server.
+- **Kalau koneksi putus**, aplikasi mencoba lagi sendiri. Perubahan yang belum terkirim disimpan dan dikirim saat aplikasi dibuka lagi.
+- **Klik Selesai** setelah selesai. Salinan file di komputer ini lalu dihapus, begitu juga saat aplikasi keluar. Editor bisa menyimpan salinannya sendiri, misalnya riwayat lokal VS Code, dan itu tidak ikut terhapus.
+- Hanya untuk file teks sampai 2 MB. File yang tidak boleh diubah user Jentera di server, misalnya milik root, tidak bisa disimpan dengan cara ini.
+
+File tidak pernah dibuka dengan program bawaan sistem untuk jenis itu, karena untuk script itu berarti menjalankannya.
+
 ## Tempat data
 
 | Data | Tempat |
@@ -67,6 +80,7 @@ Pengaturan ini berlaku untuk sesi AI yang dijalankan Jentera, dan bukan batas ke
 | Workspace Lokal (server, sesi, audit) | `lokal/jentera.db`, SQLite |
 | Workspace yang mengenal komputer ini, dan daftar profil AI | `komputer/pc.json` |
 | Login profil AI tambahan, ditulis oleh Codex dan Claude Code | `.jentera/ai/<ID profil>` di folder home |
+| Salinan file server yang sedang dibuka di editor | `edit/<ID workspace>` |
 | Pintu untuk aplikasi AI di komputer ini, selama aplikasi terbuka | `mcp.sock` |
 | Catatan aplikasi | `jentera.log` |
 | Login, kunci komputer, dan kunci workspace Lokal | Credential Manager (Windows), Keychain (macOS), Secret Service (Linux) |
@@ -81,7 +95,8 @@ SSH key server di workspace Lokal tersimpan di `jentera.db`, dienkripsi dengan k
 |---|---|
 | `main.go`, `desktop.go`, `parts.go` | Jendela, tray, notifikasi, dan penyambung semua bagian |
 | `shell/` | Isi aplikasi di luar workspace: pemilih workspace, "Komputer ini", pengaturan, pembaruan |
-| `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server |
+| `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server. `edit.go` mengurus file server yang dibuka di editor |
+| `editor/` | Mencari editor di komputer ini dan membuka file di sana |
 | `stdio/` | Menyambungkan aplikasi AI di komputer ini ke workspace Lokal lewat MCP |
 | `workspace/`, `secret/` | Daftar workspace dan penyimpanan rahasia |
 | `ui/` | Tampilan bar, "Komputer ini", dan pengaturan (Svelte). Teks statusnya di `ui/src/computer/texts.ts` |
@@ -112,7 +127,7 @@ PUBLIC_URL=http://localhost:8080 make mock
 npm --prefix ui run e2e
 ```
 
-Jalankan tes layar dengan akun biasa di Linux. "Komputer ini" menolak akun root.
+Jalankan tes layar dengan akun biasa di Linux yang boleh memakai Docker. "Komputer ini" menolak akun root, dan tes editor memakai server tiruan dari `make mock`.
 
 ## Vibe Code Starter Pack
 

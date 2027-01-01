@@ -52,7 +52,7 @@ func start(dir string, native shell.Native, secrets gateway.Secrets, log *slog.L
 	options := shell.Options{
 		Store: store, Secrets: secrets, Native: native,
 		Bar: sub(bar, "ui/dist"), Screens: sub(screens, "frontend/build"),
-		Computer: computer, Releases: releases,
+		Computer: computer, Releases: releases, EditDir: filepath.Join(dir, "edit"),
 		Device: device, System: runtime.GOOS, Version: version, Log: log,
 	}
 	stopLocal, stopAgent, stopMCP := func() {}, func() {}, func() {}

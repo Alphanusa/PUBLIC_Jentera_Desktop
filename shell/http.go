@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/alphanusa/public_jentera_desktop/editor"
 	"github.com/alphanusa/public_jentera_desktop/gateway"
 )
 
@@ -28,6 +29,8 @@ type State struct {
 	System    string   `json:"system"`
 	Version   string   `json:"version"`
 	Settings  Settings `json:"settings"`
+	// Editors are the ones that were found on this computer, the best first.
+	Editors []editor.Editor `json:"editors"`
 }
 
 // Settings are the choices about the app itself.
@@ -35,6 +38,8 @@ type Settings struct {
 	Notifications bool `json:"notifications"`
 	Autostart     bool `json:"autostart"`
 	KeepRunning   bool `json:"keep_running"`
+	// Editor is the program for files of servers, or "" for the best one that was found.
+	Editor string `json:"editor"`
 }
 
 // View is one workspace on the bar.
@@ -61,7 +66,8 @@ func (s *Shell) State() State {
 	stored := s.o.Store.Settings()
 	state := State{
 		Theme: stored.Theme, System: s.o.System, Version: s.o.Version,
-		Settings: Settings{Notifications: stored.Notifications, Autostart: s.o.Native.Autostart(), KeepRunning: stored.KeepRunning},
+		Settings: Settings{Notifications: stored.Notifications, Autostart: s.o.Native.Autostart(), KeepRunning: stored.KeepRunning, Editor: stored.Editor},
+		Editors:  editor.Find(),
 	}
 	list := s.o.Store.List()
 	state.Computer = s.computer(list)
@@ -184,6 +190,9 @@ func (s *Shell) handler() http.Handler {
 		if ok {
 			reply(w, s.SetSettings(in))
 		}
+	})
+	mux.HandleFunc("POST /api/editor", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, s.PickEditor())
 	})
 	mux.HandleFunc("POST /api/update", func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.CheckUpdate(r.Context())

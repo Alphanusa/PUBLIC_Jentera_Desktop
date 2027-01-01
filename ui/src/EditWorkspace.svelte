@@ -36,6 +36,7 @@
 				Workspace ini hilang dari aplikasi{app.state?.computer ? ` dan komputer ini tidak bisa dikontrol dari ${workspace.name} lagi` : ''}.
 				Data di {workspace.name} tidak terhapus.
 				{#if running > 0}{running} sesi AI di komputer ini langsung berhenti.{/if}
+				{#if workspace.editing > 0}{workspace.editing} file yang masih terbuka di editor tidak lagi tersimpan ke server.{/if}
 			</p>
 		{:else}
 			<Field label="Nama workspace" hint="Hanya tampil di aplikasi ini" bind:value={name} maxlength={40} autocomplete="off" required />

@@ -9,6 +9,7 @@
 
 	const running = $derived((app.computer?.sessions ?? []).filter((s) => s.running));
 	const workspace = $derived('workspace' in question ? app.workspaces.find((w) => w.id === question.workspace) : undefined);
+	const editing = $derived(app.workspaces.reduce((sum, w) => sum + w.editing, 0));
 	const lost = 'Kerja yang belum disimpan bisa hilang.';
 </script>
 
@@ -35,6 +36,10 @@
 	</Confirm>
 {:else}
 	<Confirm title="Keluar dari Jentera?" label="Keluar" icon="logout" {onclose} onconfirm={() => send('POST', 'window', { action: 'quit' })}>
-		{running.length} sesi AI di komputer ini langsung berhenti. {lost}
+		{#if running.length}{running.length} sesi AI di komputer ini langsung berhenti. {lost}{/if}
+		{#if editing}
+			{editing} file dari server masih terbuka di editor. Simpan dulu di sana. Setelah aplikasi keluar, yang kamu simpan di editor
+			tidak lagi sampai ke server.
+		{/if}
 	</Confirm>
 {/if}

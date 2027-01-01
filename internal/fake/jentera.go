@@ -40,6 +40,7 @@ type Jentera struct {
 	// Opened hears of every terminal that this server opens on a computer that connects.
 	Opened func(*Terminal)
 	keys   map[string]ssh.PublicKey
+	files  files
 }
 
 // New starts a server that stops with the test.
@@ -198,6 +199,8 @@ func Start() *Jentera {
 		delete(j.sockets, c)
 		j.mu.Unlock()
 	}))
+	mux.HandleFunc("GET /v1/servers/{id}/files/content", signedIn(j.files.read))
+	mux.HandleFunc("PUT /v1/servers/{id}/files/content", signedIn(j.files.write))
 	mux.HandleFunc("POST /v1/servers", signedIn(j.register))
 	mux.HandleFunc("GET /v1/agent/connect", j.connect)
 	// For tests in another process, which can not call Ask.
