@@ -343,15 +343,23 @@ type pageData struct {
 	Title, Text string
 	// Wait is the errand to wait for; without it the page is for the system's browser.
 	Wait, Again, Back string
+	// Address receives Manifest from a form that sends itself, with the script that has Nonce.
+	Address, Manifest, Nonce string
 }
 
 func show(w http.ResponseWriter, status int, data pageData) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
-	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'")
+	if data.Address == "" {
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'")
+	} else {
+		// Without an origin, the other side could take the form for a forged one.
+		h.Set("Referrer-Policy", "strict-origin")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+data.Nonce+"'; style-src 'unsafe-inline'; form-action "+gitHubWeb)
+	}
 	w.WriteHeader(status)
 	_ = page.Execute(w, data)
 }

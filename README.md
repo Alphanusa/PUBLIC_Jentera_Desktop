@@ -40,7 +40,7 @@ Menghapus aplikasi dengan `sudo apt purge jentera` tidak menghapus datamu di `~/
 
 ## Menyambungkan aplikasi AI
 
-Setiap workspace punya halaman **Koneksi MCP** dengan command untuk menyambungkan Claude Code, Codex, dan aplikasi AI lain. Untuk workspace server, aplikasi AI terhubung ke server itu. Untuk workspace Lokal, aplikasi AI di komputer ini menjalankan `Jentera.exe mcp`, atau `jentera mcp` di Linux:
+Setiap workspace punya halaman **Koneksi** dengan command untuk menyambungkan Claude Code, Codex, dan aplikasi AI lain. Untuk workspace server, aplikasi AI terhubung ke server itu. Untuk workspace Lokal, aplikasi AI di komputer ini menjalankan `Jentera.exe mcp`, atau `jentera mcp` di Linux:
 
 ```powershell
 claude mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
@@ -48,6 +48,12 @@ codex mcp add jentera-lokal -- "C:\Program Files\Jentera\Jentera.exe" mcp
 ```
 
 Program itu hanya meneruskan ke aplikasi Jentera yang sedang terbuka, jadi Jentera harus terbuka lebih dulu. Saat aplikasi AI pertama kali memakai tool, Jentera bertanya server, folder, dan kemampuan apa yang boleh dipakai.
+
+## Menghubungkan GitHub
+
+Di halaman **Koneksi**, tekan **Hubungkan GitHub**. Halaman GitHub terbuka di browser komputer ini, tempat kamu sudah login ke GitHub. Di sana tekan **Create GitHub App**, pilih repo, lalu tekan **Install**. Git di semua terminal dan agent workspace itu lalu langsung login.
+
+Untuk workspace server, GitHub mengembalikan browser ke alamat server itu. Untuk workspace Lokal, ke aplikasi ini, jadi biarkan Jentera terbuka sampai selesai. Kunci app-nya disimpan terenkripsi di Jentera workspace itu.
 
 ## Profil AI
 
@@ -95,7 +101,7 @@ SSH key server di workspace Lokal tersimpan di `jentera.db`, dienkripsi dengan k
 |---|---|
 | `main.go`, `desktop.go`, `parts.go` | Jendela, tray, notifikasi, dan penyambung semua bagian |
 | `shell/` | Isi aplikasi di luar workspace: pemilih workspace, "Komputer ini", pengaturan, pembaruan |
-| `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server. `edit.go` mengurus file server yang dibuka di editor |
+| `gateway/` | Satu alamat lokal per workspace. Menyajikan tampilan web, menambahkan login, dan meneruskan ke server. `edit.go` mengurus file server yang dibuka di editor, `github.go` menghubungkan GitHub lewat browser |
 | `editor/` | Mencari editor di komputer ini dan membuka file di sana |
 | `stdio/` | Menyambungkan aplikasi AI di komputer ini ke workspace Lokal lewat MCP |
 | `workspace/`, `secret/` | Daftar workspace dan penyimpanan rahasia |

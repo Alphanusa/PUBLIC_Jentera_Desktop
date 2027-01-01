@@ -44,6 +44,14 @@ new MutationObserver(() => {
 	void fetch('/_desktop/theme', { method: 'POST', body: mode });
 }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
+// Other sites open in the browser of this computer, where the user is signed in to them.
+addEventListener('click', (event) => {
+	const link = event.target instanceof Element && event.target.closest('a[target=_blank]');
+	if (!link || event.defaultPrevented) return;
+	event.preventDefault();
+	void fetch('/_desktop/open', { method: 'POST', body: link.href });
+});
+
 /** The web app's router follows clicks on links, which keeps open terminals open. */
 function open(path) {
 	const link = document.createElement('a');

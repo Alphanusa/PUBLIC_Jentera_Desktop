@@ -103,6 +103,7 @@ type Gateway struct {
 	state     State
 	login     *errand
 	confirm   *errand
+	github    *gitHub
 	approvals map[string]Approval
 	told      map[string]bool
 	expiry    *time.Timer
@@ -206,7 +207,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.returned(w, r)
 		return
 	}
+	if r.URL.Path == gitHubStart && r.Method == http.MethodGet {
+		g.startGitHub(w, r)
+		return
+	}
 	if !g.o.Guard.Allows(r) {
+		if r.URL.Path == gitHubBack && r.Method == http.MethodGet {
+			g.returnedGitHub(w, r)
+			return
+		}
 		http.Error(w, "Buka Jentera dari aplikasinya.", http.StatusForbidden)
 		return
 	}
@@ -250,9 +259,10 @@ func (g *Gateway) serveScreens(w http.ResponseWriter, r *http.Request) {
 }
 
 // head tells the screens what only the app knows: where to ask for an editor (see
-// edits.serve), and the address of their Jentera for use outside the app.
+// edits.serve) and to connect GitHub, and the address of their Jentera for use outside the
+// app.
 func (g *Gateway) head() string {
-	head := `<meta name="jentera-editor" content="` + desktopPath + `edits">`
+	head := `<meta name="jentera-editor" content="` + desktopPath + `edits"><meta name="jentera-github" content="` + desktopPath + `github">`
 	if !g.o.NoLogin {
 		head += `<meta name="jentera-address" content="` + html.EscapeString(g.o.Address) + `">`
 	}
@@ -300,6 +310,16 @@ func (g *Gateway) serveDesktop(w http.ResponseWriter, r *http.Request) {
 		}
 		g.o.SetTheme(string(mode))
 		w.WriteHeader(http.StatusNoContent)
+	case "POST open":
+		address, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+		if err := g.o.OpenBrowser(string(address)); err != nil {
+			g.o.Log.Error("opening the browser failed", "error", err)
+			WriteError(w, http.StatusBadRequest, "browser_failed", "Browser tidak bisa dibuka")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case "POST github":
+		g.serveGitHub(w, r)
 	case "GET confirm":
 		g.serveConfirm(w, r)
 	case "GET wait":

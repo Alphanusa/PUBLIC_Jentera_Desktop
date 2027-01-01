@@ -19,6 +19,7 @@
 	nav { display: flex; gap: 20px; margin-top: 20px; }
 	a { color: var(--brand); text-decoration: none; font-weight: 500; }
 	a:hover { text-decoration: underline; }
+	button { margin-top: 20px; min-height: 40px; padding: 0 16px; border: 0; background: var(--brand); color: var(--surface); font: inherit; font-weight: 500; cursor: pointer; }
 </style>
 {{if .Wait}}<script src="/theme.js"></script>{{end}}
 </head>
@@ -26,8 +27,10 @@
 <main>
 	<h1>{{.Title}}</h1>
 	<p>{{.Text}}</p>
+	{{if .Address}}<form method="post" action="{{.Address}}"><input type="hidden" name="manifest" value="{{.Manifest}}"><button>Lanjut ke GitHub</button></form>{{end}}
 	{{if .Again}}<nav><a href="{{.Again}}">Buka browser lagi</a><a href="{{.Back}}">Batal</a></nav>{{end}}
 </main>
 {{if .Wait}}<script src="/_desktop/wait.js"></script>{{end}}
+{{if .Address}}<script nonce="{{.Nonce}}">document.forms[0].submit();</script>{{end}}
 </body>
 </html>
