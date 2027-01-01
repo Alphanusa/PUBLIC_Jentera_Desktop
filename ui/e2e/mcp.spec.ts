@@ -63,7 +63,7 @@ test('an AI app on this computer uses Lokal once the user allows it', async ({ a
 	await shot('mcp-1-tanya');
 	await lokal.getByRole('radio', { name: 'Semua server' }).check();
 	await lokal.getByRole('button', { name: 'Izinkan', exact: true }).click();
-	await expect(lokal.getByRole('heading', { name: 'Koneksi MCP' })).toBeVisible();
+	await expect(lokal.getByRole('heading', { name: 'Koneksi', exact: true })).toBeVisible();
 	await expect(lokal.getByText('claude-code').first()).toBeVisible();
 	await expect(lokal.getByText(/claude mcp add jentera-lokal -- ".*headless" mcp/)).toBeVisible();
 	await shot('mcp-2-tersambung');

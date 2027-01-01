@@ -3,8 +3,8 @@ module github.com/alphanusa/public_jentera_desktop
 go 1.27.5
 
 require (
-	github.com/alphanusa/public_jentera_agent/windows v0.0.0-20261231025513-c8b9952fff74
-	github.com/alphanusa/public_jentera_be v0.0.0-20270101034004-5a22c83c63e2
+	github.com/alphanusa/public_jentera_agent/windows v0.0.0-20270101044105-83498e914a13
+	github.com/alphanusa/public_jentera_be v0.0.0-20270101045041-03d6d68ce964
 	github.com/coder/websocket v1.8.17
 	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
