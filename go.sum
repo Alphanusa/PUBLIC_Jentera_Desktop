@@ -6,8 +6,8 @@ github.com/alphanusa/public_jentera_agent v0.0.0-20261230180555-23f45f97ad9a h1:
 github.com/alphanusa/public_jentera_agent v0.0.0-20261230180555-23f45f97ad9a/go.mod h1:SP3D+D+TU/0I2ArUrc+sgdgLudCkGX1wlUlBN3zZZQE=
 github.com/alphanusa/public_jentera_agent/windows v0.0.0-20270101044105-83498e914a13 h1:szl3Vwd0iXj0kwJ98fbcBoazBbN3jB9Rg2/PhfN/s60=
 github.com/alphanusa/public_jentera_agent/windows v0.0.0-20270101044105-83498e914a13/go.mod h1:xbcRxwlEBRIzHSKPlxTRfyj81EywJZ9YOKIxCuyGNUE=
-github.com/alphanusa/public_jentera_be v0.0.0-20270101101019-a6c941d9122b h1:Y/xATEGsyIbOyfapU5bAGJO0BSOE1Eb6b8TJNyT7J/0=
-github.com/alphanusa/public_jentera_be v0.0.0-20270101101019-a6c941d9122b/go.mod h1:Nornm4+uUFem74BB/ThNx/FCrfRad9EmZpHwR9thkuI=
+github.com/alphanusa/public_jentera_be v0.0.0-20270101110138-14284e5d3184 h1:Yg9wbyn2HPwM0whvY7PLTYwsRGO+rzMrztMInXzB0Sw=
+github.com/alphanusa/public_jentera_be v0.0.0-20270101110138-14284e5d3184/go.mod h1:Nornm4+uUFem74BB/ThNx/FCrfRad9EmZpHwR9thkuI=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
