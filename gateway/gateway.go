@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -65,7 +66,10 @@ type Options struct {
 	Servers func(names map[string]string)
 	// Editing opens files of servers in an editor on this computer.
 	Editing Editing
-	Log     *slog.Logger
+	// ShowComputer opens the page "Komputer ini" of the app. Nil where this computer can not
+	// be controlled.
+	ShowComputer func()
+	Log          *slog.Logger
 }
 
 // State is what the app's bar shows about a workspace.
@@ -245,9 +249,20 @@ func (g *Gateway) serveScreens(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
-	// The first line tells the screens that they can ask for an editor (see edits.serve).
-	bridge := []byte(`<meta name="jentera-editor" content="` + desktopPath + `edits"><script type="module" src="` + desktopPath + `bridge.js"></script></head>`)
-	_, _ = w.Write(bytes.Replace(document, []byte("</head>"), bridge, 1))
+	_, _ = w.Write(bytes.Replace(document, []byte("</head>"), []byte(g.head()), 1))
+}
+
+// head tells the screens what the app adds to them: an editor for files of servers (see
+// edits.serve), the address of their Jentera for use outside the app, and "Komputer ini".
+func (g *Gateway) head() string {
+	head := `<meta name="jentera-editor" content="` + desktopPath + `edits">`
+	if !g.o.NoLogin {
+		head += `<meta name="jentera-address" content="` + html.EscapeString(g.o.Address) + `">`
+	}
+	if g.o.ShowComputer != nil {
+		head += `<meta name="jentera-computer" content="` + desktopPath + `computer">`
+	}
+	return head + `<script type="module" src="` + desktopPath + `bridge.js"></script></head>`
 }
 
 // Modes of the screens, as their own theme.js stores them.
@@ -290,6 +305,13 @@ func (g *Gateway) serveDesktop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		g.o.SetTheme(string(mode))
+		w.WriteHeader(http.StatusNoContent)
+	case "POST computer":
+		if g.o.ShowComputer == nil {
+			http.NotFound(w, r)
+			return
+		}
+		g.o.ShowComputer()
 		w.WriteHeader(http.StatusNoContent)
 	case "GET confirm":
 		g.serveConfirm(w, r)

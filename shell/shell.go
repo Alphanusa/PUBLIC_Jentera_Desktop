@@ -199,6 +199,9 @@ func (s *Shell) gate(w workspace.Workspace) (*gateway.Gateway, error) {
 		Editing:     s.editing(w.ID),
 		Log:         s.o.Log,
 	}
+	if s.o.Agent != nil {
+		o.ShowComputer = func() { _ = s.Activate(ComputerTab) }
+	}
 	if w.ID == workspace.LocalID {
 		o.NoLogin, o.Address, o.Transport = true, "http://lokal", s.o.Local
 		if o.Transport == nil {
