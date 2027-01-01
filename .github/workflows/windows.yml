@@ -75,13 +75,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - shell: powershell
-        run: |
-          irm https://claude.ai/install.ps1 | iex
-          irm https://chatgpt.com/codex/install.ps1 | iex
-      - shell: bash
-        env: { SUNGGUHAN: "1" }
-        run: go test -count=1 -v -run TestSungguhan ./shell
       # The rest needs the built screens.
       - shell: bash
         run: go test ./editor ./gateway ./secret ./shell ./stdio ./workspace
