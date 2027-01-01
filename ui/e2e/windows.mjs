@@ -94,9 +94,9 @@ async function use() {
 
 	// The page itself comes from 127.0.0.1, which AI apps elsewhere can not reach.
 	const web = page.frameLocator('[title="Workspace Kantor"]');
-	await web.getByRole('link', { name: 'Koneksi MCP' }).click();
+	await web.getByRole('link', { name: 'Koneksi', exact: true }).click();
 	await expect(web.getByText(`${address}/mcp`, { exact: true })).toBeVisible();
-	step('Koneksi MCP memakai alamat Jentera');
+	step('Koneksi memakai alamat Jentera');
 
 	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	// Neither was ever on this computer.
