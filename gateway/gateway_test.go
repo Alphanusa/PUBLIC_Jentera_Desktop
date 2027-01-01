@@ -178,29 +178,15 @@ func TestScreens(t *testing.T) {
 	}
 }
 
-func TestScreensHearWhatTheAppAdds(t *testing.T) {
-	shown := 0
-	w := startWith(t, func(o *gateway.Options) { o.ShowComputer = func() { shown++ } })
-	body := read(w.do("GET", "/", ""))
-	for _, want := range []string{
-		`<meta name="jentera-address" content="` + w.jentera.URL + `">`,
-		`<meta name="jentera-computer" content="/_desktop/computer">`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("%s is missing from %s", want, body)
-		}
-	}
-	if r := w.do("POST", "/_desktop/computer", ""); r.StatusCode != http.StatusNoContent || shown != 1 {
-		t.Errorf("opening the page of this computer: %d, %d times", r.StatusCode, shown)
-	}
-
-	// The Local workspace has no address, and not every system has the page.
-	w = startWith(t, func(o *gateway.Options) { o.NoLogin = true })
-	if body := read(w.do("GET", "/", "")); strings.Contains(body, "jentera-address") || strings.Contains(body, "jentera-computer") {
+func TestScreensHearTheirRealAddress(t *testing.T) {
+	w := start(t)
+	if body := read(w.do("GET", "/", "")); !strings.Contains(body, `<meta name="jentera-address" content="`+w.jentera.URL+`">`) {
 		t.Error(body)
 	}
-	if r := w.do("POST", "/_desktop/computer", ""); r.StatusCode != http.StatusNotFound {
-		t.Errorf("without that page: %d", r.StatusCode)
+	// The Local workspace has none.
+	w = startWith(t, func(o *gateway.Options) { o.NoLogin = true })
+	if body := read(w.do("GET", "/", "")); strings.Contains(body, "jentera-address") {
+		t.Error(body)
 	}
 }
 

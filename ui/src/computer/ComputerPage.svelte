@@ -117,7 +117,7 @@
 				</ul>
 			</div>
 		{:else if servers.length > 0 && !allowed}
-			<p class="muted">Mau mengontrol komputer lain? Buka workspace {servers[0].name}, lalu menu Server.</p>
+			<p class="muted">Mau mengontrol komputer lain? Pasang Jentera di komputer itu, lalu buka Komputer ini di sana.</p>
 		{/if}
 	</Page>
 {/if}
