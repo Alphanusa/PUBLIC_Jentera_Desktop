@@ -147,7 +147,7 @@ func (s *Shell) CheckLogins(ctx context.Context) error {
 	}
 	if err != nil {
 		s.o.Log.Error("looking at the logins of AI programs failed", "error", err)
-		return errNoLogins
+		return err
 	}
 	return nil
 }

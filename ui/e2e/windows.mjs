@@ -93,6 +93,9 @@ async function use() {
 	await shot('2-login');
 
 	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
+	// Neither was ever on this computer.
+	for (const program of ['Codex', 'Claude Code']) await page.getByText(`${program} belum terpasang di komputer ini`).waitFor();
+	step('login Codex dan Claude Code dicek');
 	await page.getByRole('switch', { name: 'Izinkan Kantor' }).click();
 	await expect(page.getByLabel('Nama komputer')).toBeEnabled();
 	step(`nama komputer: ${await page.getByLabel('Nama komputer').inputValue()}`);
