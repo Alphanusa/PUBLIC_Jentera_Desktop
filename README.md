@@ -116,8 +116,6 @@ VERSION=1.0.0 scripts/build linux     # dist/jentera_1.0.0_amd64.deb
 scripts/build macos
 ```
 
-Repo backend bersifat privat, jadi `git` harus sudah login ke GitHub. Tanpa akses itu, `WITHOUT_LOCAL=1 scripts/build windows` membuat aplikasi tanpa workspace Lokal, seperti di CI.
-
 ```bash
 scripts/build prepare                 # sekali, sebelum go test
 go test -race ./...
