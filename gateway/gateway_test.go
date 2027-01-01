@@ -178,6 +178,18 @@ func TestScreens(t *testing.T) {
 	}
 }
 
+func TestScreensHearTheirRealAddress(t *testing.T) {
+	w := start(t)
+	if body := read(w.do("GET", "/", "")); !strings.Contains(body, `<meta name="jentera-address" content="`+w.jentera.URL+`">`) {
+		t.Error(body)
+	}
+	// The Local workspace has none.
+	w = startWith(t, func(o *gateway.Options) { o.NoLogin = true })
+	if body := read(w.do("GET", "/", "")); strings.Contains(body, "jentera-address") {
+		t.Error(body)
+	}
+}
+
 func TestOnlyTheWindowGetsIn(t *testing.T) {
 	w := start(t)
 	w.signIn()

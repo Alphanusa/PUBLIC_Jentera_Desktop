@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -245,9 +246,17 @@ func (g *Gateway) serveScreens(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
-	// The first line tells the screens that they can ask for an editor (see edits.serve).
-	bridge := []byte(`<meta name="jentera-editor" content="` + desktopPath + `edits"><script type="module" src="` + desktopPath + `bridge.js"></script></head>`)
-	_, _ = w.Write(bytes.Replace(document, []byte("</head>"), bridge, 1))
+	_, _ = w.Write(bytes.Replace(document, []byte("</head>"), []byte(g.head()), 1))
+}
+
+// head tells the screens what only the app knows: where to ask for an editor (see
+// edits.serve), and the address of their Jentera for use outside the app.
+func (g *Gateway) head() string {
+	head := `<meta name="jentera-editor" content="` + desktopPath + `edits">`
+	if !g.o.NoLogin {
+		head += `<meta name="jentera-address" content="` + html.EscapeString(g.o.Address) + `">`
+	}
+	return head + `<script type="module" src="` + desktopPath + `bridge.js"></script></head>`
 }
 
 // Modes of the screens, as their own theme.js stores them.
