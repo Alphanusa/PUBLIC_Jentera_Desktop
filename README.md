@@ -68,7 +68,7 @@ Pengaturan ini berlaku untuk sesi AI yang dijalankan Jentera, dan bukan batas ke
 
 ## Mengedit file server di komputer ini
 
-Di halaman **File**, buka menu sebuah file lalu pilih **Buka di VS Code**. Nama tombolnya mengikuti editor yang ditemukan: VS Code, Cursor, VSCodium, Zed, Sublime Text, Notepad++, Notepad, atau editor bawaan Linux. Editor lain bisa dipilih di **Pengaturan aplikasi**.
+Di halaman **File**, buka menu sebuah file lalu pilih **Buka di VS Code**. File sebuah skill dibuka dengan cara yang sama dari halaman **Skill**. Nama tombolnya mengikuti editor yang ditemukan: VS Code, Cursor, VSCodium, Zed, Sublime Text, Notepad++, Notepad, atau editor bawaan Linux. Editor lain bisa dipilih di **Pengaturan aplikasi**.
 
 - **Simpan seperti biasa** di editor. Aplikasi mengirimnya ke server dalam sekitar satu detik, dengan pemilik, izin, encoding, dan akhiran baris yang tetap sama.
 - **Kalau file berubah di server** sejak dibuka, misalnya oleh AI, aplikasi tidak menimpanya. Kamu memilih versimu atau versi server.

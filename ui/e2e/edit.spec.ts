@@ -110,3 +110,30 @@ test('files of a server open in an editor here, and every save goes back', async
 	await expect(web.getByRole('button', { name: 'Buka di editorku' })).toBeVisible();
 	await shot('edit-6-menu');
 });
+
+test('a file of a skill opens in the same editor', async ({ app, tools }) => {
+	const { page } = app;
+	const web = page.frameLocator('[title="Workspace Lokal"]');
+	await web.getByRole('link', { name: 'Skill', exact: true }).click();
+	await web.getByRole('link', { name: 'Tambah skill' }).first().click();
+	await web.getByLabel('Nama', { exact: true }).fill('ponytail');
+	await web.getByLabel('Kegunaan').fill('Kode sesederhana mungkin');
+	await web.getByLabel('Isi SKILL.md').fill('Pakai yang sudah ada.');
+	await web.getByRole('button', { name: 'Simpan', exact: true }).click();
+	await expect(web.getByRole('heading', { name: 'ponytail' })).toBeVisible();
+
+	await web.getByRole('button', { name: 'Buka di VS Code' }).click();
+	await expect.poll(() => existsSync(`${tools}/dibuka`)).toBe(true);
+	const copy = readFileSync(`${tools}/dibuka`, 'utf8').trim();
+	expect(basename(copy)).toBe('SKILL.md');
+	expect(readFileSync(copy, 'utf8')).toBe('Pakai yang sudah ada.');
+	writeFileSync(copy, 'Pakai yang sudah ada.\nTanpa pustaka baru.\n');
+	const list = web.getByRole('region', { name: 'Dibuka di VS Code' });
+	await expect(list).toContainText('Tersimpan ke server');
+	// The page shows what the other editor saved.
+	await expect(web.getByLabel('Isi SKILL.md')).toHaveValue(/Tanpa pustaka baru\./);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit-7-skill.png` });
+	await list.getByRole('button', { name: 'Selesai mengedit SKILL.md' }).click();
+	await expect(list).toHaveCount(0);
+	expect(existsSync(copy)).toBe(false);
+});

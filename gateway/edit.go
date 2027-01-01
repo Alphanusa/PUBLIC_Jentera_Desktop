@@ -38,9 +38,10 @@ type Editing struct {
 	Stuck func(Edit)
 }
 
-// Edit is a file of a server that is open in an editor on this computer.
+// Edit is a file of a server or a skill that is open in an editor on this computer.
 type Edit struct {
-	ID     string `json:"id"`
+	ID string `json:"id"`
+	// Server is the id of the server, or SkillPrefix and the id of a skill.
 	Server string `json:"server"`
 	Path   string `json:"path"`
 	State  string `json:"state"`
@@ -49,6 +50,9 @@ type Edit struct {
 	Error   string     `json:"error"`
 	SavedAt *time.Time `json:"saved_at"`
 }
+
+// SkillPrefix marks a file that Jentera keeps itself, as part of a skill for AIs.
+const SkillPrefix = "skill:"
 
 // States of an Edit.
 const (
@@ -610,7 +614,11 @@ func (g *Gateway) writeFile(ctx context.Context, server, p, match string, data [
 }
 
 func (g *Gateway) file(ctx context.Context, method, server, p, match string, data []byte) (*http.Response, error) {
-	target := g.upstream.JoinPath("/v1/servers", url.PathEscape(server), "files/content")
+	owner := "/v1/servers"
+	if id, ok := strings.CutPrefix(server, SkillPrefix); ok {
+		owner, server = "/v1/skills", id
+	}
+	target := g.upstream.JoinPath(owner, url.PathEscape(server), "files/content")
 	target.RawQuery = url.Values{"path": {p}}.Encode()
 	r, err := http.NewRequestWithContext(ctx, method, target.String(), bytes.NewReader(data))
 	if err != nil {
