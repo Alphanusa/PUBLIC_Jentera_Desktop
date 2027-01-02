@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -47,6 +48,13 @@ func TestStoreKeepsItsList(t *testing.T) {
 	}
 	if list := s.List(); len(list) != 2 || list[0].ID != LocalID || list[1] != office || !s.Settings().Notifications {
 		t.Errorf("after reopening: %+v", list)
+	}
+	// A file from before the setting existed.
+	if err := os.WriteFile(path, []byte(`{"settings":{"notifications":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if old, err := Open(path); err != nil || old.Settings().Notifications || !old.Settings().AgentDone {
+		t.Errorf("an older file: %+v, %v", old.Settings(), err)
 	}
 	if err := s.Remove("a"); err != nil || len(s.List()) != 1 {
 		t.Errorf("removing: %v, %+v", err, s.List())

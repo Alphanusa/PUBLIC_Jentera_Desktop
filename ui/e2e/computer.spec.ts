@@ -208,7 +208,7 @@ test('settings of the app', async ({ app }) => {
 	await page.getByRole('banner').getByRole('button', { name: 'Komputer ini' }).click();
 	await page.getByRole('button', { name: 'Pengaturan aplikasi' }).click();
 	await expect(page.getByText(/^localhost:8080, login sebagai admin/)).toBeVisible();
-	for (const [label, on] of [['Jalan saat komputer menyala', false], ['Tetap jalan di tray saat jendela ditutup', true], ['Beri tahu saat AI minta izin', true]] as const) {
+	for (const [label, on] of [['Jalan saat komputer menyala', false], ['Tetap jalan di tray saat jendela ditutup', true], ['Beri tahu saat AI minta izin atau bertanya', true], ['Beri tahu saat AI selesai bekerja atau gagal', true]] as const) {
 		const choice = page.getByRole('switch', { name: label });
 		await expect(choice).toBeChecked({ checked: on });
 		await choice.click();

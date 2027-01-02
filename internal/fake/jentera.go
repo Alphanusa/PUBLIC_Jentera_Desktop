@@ -228,6 +228,13 @@ func (j *Jentera) Want(id string) {
 	j.tell("access_request.updated", map[string]string{"id": id})
 }
 
+// Notify sends a notification to everyone who listens.
+func (j *Jentera) Notify(kind, path string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.tell("notification", map[string]string{"type": kind, "title": "Agent selesai", "body": "claude di web-1", "path": path})
+}
+
 // Answer ends an approval.
 func (j *Jentera) Answer(id string) {
 	j.set(map[string]any{"id": id, "status": "approved", "expires_at": time.Now().Add(time.Hour)})

@@ -36,6 +36,7 @@ type world struct {
 	opened []string
 	asked  []string
 	wanted []string
+	told   []string
 	theme  string
 	change func(*gateway.Options)
 }
@@ -87,6 +88,11 @@ func (w *world) begin() {
 			for _, a := range list {
 				w.wanted = append(w.wanted, a.ID+"@"+a.Connection.Name+"@"+a.Server.Name)
 			}
+		},
+		Noticed: func(n gateway.Notice) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			w.told = append(w.told, n.Kind+"@"+n.Path)
 		},
 		Log: slog.New(slog.DiscardHandler),
 	}
@@ -378,6 +384,27 @@ func TestAccessRequests(t *testing.T) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if got := strings.Join(w.wanted, " "); got != "lama@ChatGPT@web-1 baru@ChatGPT@web-1" {
+		t.Errorf("told: %s", got)
+	}
+}
+
+func TestNotices(t *testing.T) {
+	w := start(t)
+	w.signIn()
+	w.until("connected", func(s gateway.State) bool { return s.Connected })
+	w.jentera.Notify("agent_done", "/sesi/1")
+	w.jentera.Notify("approval", "/izin")
+	for _, path := range []string{"javascript:alert(1)", "//jahat.id", `/\jahat.id`, "https://jahat.id"} {
+		w.jentera.Notify("agent_failed", path)
+	}
+	w.jentera.Notify("agent_waiting", "/")
+	want := "agent_done@/sesi/1 agent_failed@ agent_failed@ agent_failed@ agent_failed@ agent_waiting@/"
+	w.until("the last one", func(gateway.State) bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return strings.HasSuffix(strings.Join(w.told, " "), "agent_waiting@/")
+	})
+	if got := strings.Join(w.told, " "); got != want {
 		t.Errorf("told: %s", got)
 	}
 }

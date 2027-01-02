@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -93,6 +93,21 @@ export class App {
 		this.#origins.set(workspace, new URL(src!).origin);
 		await expect(this.page.frameLocator(`[title="Workspace ${workspace}"]`).getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 	}
+}
+
+/** The pretend server of the backend's "make mock", with a real sshd. */
+export const machine = (script: string) => execFileSync('docker', ['exec', 'jentera-mock-server', 'bash', '-c', script], { encoding: 'utf8' });
+
+/** Installs the Jentera Agent on the pretend server, as its owner does with the command that Jentera shows. Returns its id. */
+export async function connect(app: App, name: string) {
+	const ask = <T>(method: string, path: string, body?: unknown) => app.ask<T>('Kantor', method, path, body);
+	const made = await ask<{ server: { id: string }; enrollment: { command: string } }>('POST', 'servers', {
+		name, host: '127.0.0.1', port: 2222, username: 'jentera', tags: []
+	});
+	machine(`set -o pipefail; script -qec '${made.enrollment.command}' /dev/null < <(sleep 1; echo y; sleep 1)`);
+	const key = await ask<{ fingerprint: string }>('POST', `servers/${made.server.id}/host-key/scan`);
+	await ask('POST', `servers/${made.server.id}/connect`, { fingerprint: key.fingerprint });
+	return made.server.id;
 }
 
 export const test = base.extend<{ app: App }>({

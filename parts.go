@@ -158,16 +158,16 @@ func startLocal(dir, computer string, secrets gateway.Secrets, window *atomic.Po
 	if err != nil {
 		return nil, err
 	}
-	tell := func(title, body, path string) {
+	tell := func(kind, title, body, path string) {
 		if w := window.Load(); w != nil {
-			w.Tell(shell.Notification{Title: title, Body: body, Workspace: workspace.LocalID, Path: path})
+			w.Tell(shell.Notification{Kind: kind, Title: title, Body: body, Workspace: workspace.LocalID, Path: path})
 		}
 	}
 	return local.Start(local.Options{
 		Dir: dir, Key: key, Agent: sub(serverAgent, "build/agent"), Name: computer, User: person(),
 		AppCommand: `"` + program + `" ` + stdio.Command,
 		Asked: func(path string) {
-			tell("Aplikasi AI ingin memakai Jentera", "Buka Jentera untuk mengizinkan atau menolaknya", path)
+			tell("", "Aplikasi AI ingin memakai Jentera", "Buka Jentera untuk mengizinkan atau menolaknya", path)
 			if w := window.Load(); w != nil {
 				w.Open(workspace.LocalID, path)
 			}

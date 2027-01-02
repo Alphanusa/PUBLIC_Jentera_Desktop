@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,6 +112,15 @@ type Access struct {
 	Folder     *string `json:"folder"`
 }
 
+// Notice is a notification, as the server also sends it to phones.
+type Notice struct {
+	Kind  string `json:"type"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	// Path is a page of the screens, or empty.
+	Path string `json:"path"`
+}
+
 func (a Approval) waits() bool { return a.Status == "pending" && time.Now().Before(a.ExpiresAt) }
 
 // watch follows the workspace's events until the user signs out or the app stops.
@@ -155,6 +165,10 @@ func (g *Gateway) set(ctx context.Context, change func(*State)) {
 		g.o.Changed()
 	}
 }
+
+// inside matches a path in the screens. The screens follow it as a link, so another address or a
+// script must not get there.
+var inside = regexp.MustCompile(`^/([^/\\]|$)`)
 
 // follow holds one connection. It returns how long to wait before the next, or zero for
 // the usual delay.
@@ -223,6 +237,15 @@ func (g *Gateway) follow(ctx context.Context) time.Duration {
 			}
 		case "access_request.updated":
 			g.wanted(ctx)
+		case "notification":
+			var n Notice
+			// Approvals and access are told above, also those from before this connection.
+			if json.Unmarshal(event.Data, &n) == nil && n.Kind != "approval" {
+				if !inside.MatchString(n.Path) {
+					n.Path = ""
+				}
+				g.o.Noticed(n)
+			}
 		case "server.updated":
 			var one Server
 			if json.Unmarshal(event.Data, &one) == nil {

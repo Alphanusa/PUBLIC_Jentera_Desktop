@@ -16,7 +16,8 @@
 	const choices: { key: Choice; label: string }[] = [
 		{ key: 'autostart', label: 'Jalan saat komputer menyala' },
 		{ key: 'keep_running', label: 'Tetap jalan di tray saat jendela ditutup' },
-		{ key: 'notifications', label: 'Beri tahu saat AI minta izin' }
+		{ key: 'notifications', label: 'Beri tahu saat AI minta izin atau bertanya' },
+		{ key: 'agent_done', label: 'Beri tahu saat AI selesai bekerja atau gagal' }
 	];
 
 	let failure = $state<string>();

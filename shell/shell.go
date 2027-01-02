@@ -49,6 +49,8 @@ type Native interface {
 // Notification is a message outside the window. A click opens Path in Workspace.
 type Notification struct {
 	Title, Body, Workspace, Path string
+	// Kind is a PushKind of the API, or empty for what only this app tells.
+	Kind string
 }
 
 // Options are the parts that the app is made of.
@@ -195,6 +197,7 @@ func (s *Shell) gate(w workspace.Workspace) (*gateway.Gateway, error) {
 		Returned:    s.o.Native.ShowWindow,
 		Asked:       func(list []gateway.Approval) { s.notify(w.ID, list) },
 		Wanted:      func(list []gateway.Access) { s.wanted(w.ID, list) },
+		Noticed:     func(n gateway.Notice) { s.noticed(w.ID, n) },
 		Servers:     s.named,
 		Editing:     s.editing(w.ID),
 		Log:         s.o.Log,
@@ -457,7 +460,7 @@ func (s *Shell) SetSettings(v Settings) error {
 			return err
 		}
 	}
-	settings.Notifications, settings.KeepRunning, settings.Editor = v.Notifications, v.KeepRunning, v.Editor
+	settings.Notifications, settings.AgentDone, settings.KeepRunning, settings.Editor = v.Notifications, v.AgentDone, v.KeepRunning, v.Editor
 	if err := s.o.Store.SetSettings(settings); err != nil {
 		return err
 	}
@@ -501,6 +504,13 @@ func (s *Shell) wanted(id string, list []gateway.Access) {
 	s.Tell(n)
 }
 
+// noticed passes on what the server of a workspace tells the user.
+func (s *Shell) noticed(id string, n gateway.Notice) {
+	if w, ok := s.o.Store.Get(id); ok {
+		s.Tell(Notification{Kind: n.Kind, Title: brief(n.Title) + " di " + w.Name, Body: brief(n.Body), Workspace: id, Path: n.Path})
+	}
+}
+
 func wish(a gateway.Access) string {
 	text := brief(a.Connection.Name) + " meminta akses "
 	if a.Kind == "handover" {
@@ -528,12 +538,17 @@ func brief(name string) string {
 	return string(runes)
 }
 
-// Tell shows a notification, unless the user turned them off or is looking at its workspace.
+// Tell shows a notification, unless the user turned its kind off or is looking at its workspace.
 func (s *Shell) Tell(n Notification) {
 	s.mu.Lock()
 	looking := s.active == n.Workspace && s.o.Native.Focused()
 	s.mu.Unlock()
-	if !looking && s.o.Store.Settings().Notifications {
+	settings := s.o.Store.Settings()
+	on := settings.Notifications
+	if n.Kind == "agent_done" || n.Kind == "agent_failed" {
+		on = settings.AgentDone
+	}
+	if !looking && on {
 		s.o.Native.Notify(n)
 	}
 }

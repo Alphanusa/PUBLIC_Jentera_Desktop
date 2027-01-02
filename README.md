@@ -8,7 +8,7 @@ Aplikasi Jentera untuk komputer, dibuat dengan Go dan [Wails](https://v3.wails.i
 - **Profil AI**: pilih login Codex dan Claude Code mana yang boleh dipakai tiap workspace di komputer ini, urutannya, dan mana yang harus ditanyakan dulu.
 - **Folder project**: tempat AI menaruh pekerjaannya di komputer ini, satu folder per project. Bawaannya `projects` di folder akunmu. Pilih saat mengizinkan workspace, atau nanti di Pengaturan. Folder lama tidak ikut dipindah, dan AI tetap bisa membuka folder lain milik akunmu.
 - **Editor di komputer ini**: file di server bisa dibuka di VS Code atau editor lain. Setiap kali kamu menyimpan di sana, file di server ikut berubah.
-- **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI meminta izin.
+- **Tray dan notifikasi**: aplikasi tetap jalan saat jendela ditutup, dan memberi tahu saat AI minta izin, bertanya, selesai bekerja, atau gagal. Keduanya bisa dimatikan sendiri-sendiri di **Pengaturan aplikasi**. Untuk workspace server, kabar selesai butuh Jentera versi terbaru di server itu.
 
 ## Memasang di Windows
 
