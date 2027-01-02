@@ -298,6 +298,8 @@ test('the workspace picker', async ({ app }) => {
 	await kantor.click();
 	await expect(page.getByRole('menuitemradio', { name: 'Kantor' })).toBeChecked();
 	await shot(app, 'pemilih-1-terbuka');
+	// The list takes the keyboard a moment after it shows.
+	await expect(page.getByRole('menuitemradio', { name: 'Kantor' })).toBeFocused();
 	await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('button', { name: 'Workspace Lokal' })).toBeVisible();
