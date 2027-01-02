@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/alphanusa/public_jentera_agent/windows v0.0.0-20270101044105-83498e914a13
-	github.com/alphanusa/public_jentera_be v0.0.0-20270102041043-1fe53fdf5426
+	github.com/alphanusa/public_jentera_be v0.0.0-20270102060317-0953e0e74f51
 	github.com/coder/websocket v1.8.17
 	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
