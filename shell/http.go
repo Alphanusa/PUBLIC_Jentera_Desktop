@@ -36,6 +36,7 @@ type State struct {
 // Settings are the choices about the app itself.
 type Settings struct {
 	Notifications bool `json:"notifications"`
+	AgentDone     bool `json:"agent_done"`
 	Autostart     bool `json:"autostart"`
 	KeepRunning   bool `json:"keep_running"`
 	// Editor is the program for files of servers, or "" for the best one that was found.
@@ -66,7 +67,7 @@ func (s *Shell) State() State {
 	stored := s.o.Store.Settings()
 	state := State{
 		Theme: stored.Theme, System: s.o.System, Version: s.o.Version,
-		Settings: Settings{Notifications: stored.Notifications, Autostart: s.o.Native.Autostart(), KeepRunning: stored.KeepRunning, Editor: stored.Editor},
+		Settings: Settings{Notifications: stored.Notifications, AgentDone: stored.AgentDone, Autostart: s.o.Native.Autostart(), KeepRunning: stored.KeepRunning, Editor: stored.Editor},
 		Editors:  editor.Find(),
 	}
 	list := s.o.Store.List()

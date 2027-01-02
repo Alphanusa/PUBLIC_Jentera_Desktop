@@ -71,7 +71,7 @@ export type Computer = {
 	/** The login that waits for the user, or that failed. The link is empty until the program gave it. */
 	signing_in: { profile: string; link: string; error: string } | null;
 };
-export type Settings = { notifications: boolean; autostart: boolean; keep_running: boolean; /** The path of a program, or empty for the first of `editors`. */ editor: string };
+export type Settings = { notifications: boolean; agent_done: boolean; autostart: boolean; keep_running: boolean; /** The path of a program, or empty for the first of `editors`. */ editor: string };
 export type State = {
 	workspaces: Workspace[];
 	adding: Workspace | null;

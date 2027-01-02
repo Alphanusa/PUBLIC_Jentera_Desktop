@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/alphanusa/public_jentera_agent/windows v0.0.0-20270101044105-83498e914a13
-	github.com/alphanusa/public_jentera_be v0.0.0-20270101110138-14284e5d3184
+	github.com/alphanusa/public_jentera_be v0.0.0-20270102041043-1fe53fdf5426
 	github.com/coder/websocket v1.8.17
 	github.com/wailsapp/wails/v3 v3.2.0
 	github.com/zalando/go-keyring v0.2.9
@@ -15,7 +15,7 @@ require (
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/SherClockHolmes/webpush-go v1.4.0 // indirect
-	github.com/alphanusa/public_jentera_agent v0.0.0-20261230180555-23f45f97ad9a // indirect
+	github.com/alphanusa/public_jentera_agent v0.0.0-20270101171536-cd0a264651cd // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coreos/go-oidc/v3 v3.22.0 // indirect

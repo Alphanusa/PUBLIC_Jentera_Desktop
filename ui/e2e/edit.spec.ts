@@ -1,11 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { App, expect, test as base } from './app.ts';
-
-/** The pretend server of the backend's "make mock", with a real sshd. */
-const machine = (script: string) => execFileSync('docker', ['exec', 'jentera-mock-server', 'bash', '-c', script], { encoding: 'utf8' });
+import { App, connect, expect, machine, test as base } from './app.ts';
 
 const test = base.extend<{ tools: string }>({
 	/** A folder in PATH with an editor that only writes down what it opens. */
@@ -23,17 +19,6 @@ const test = base.extend<{ tools: string }>({
 		app.stop();
 	}
 });
-
-/** Installs the Jentera Agent on the pretend server, as its owner does with the command that Jentera shows. */
-async function connect(app: App, name: string) {
-	const ask = <T>(method: string, path: string, body?: unknown) => app.ask<T>('Kantor', method, path, body);
-	const made = await ask<{ server: { id: string }; enrollment: { command: string } }>('POST', 'servers', {
-		name, host: '127.0.0.1', port: 2222, username: 'jentera', tags: []
-	});
-	machine(`set -o pipefail; script -qec '${made.enrollment.command}' /dev/null < <(sleep 1; echo y; sleep 1)`);
-	const key = await ask<{ fingerprint: string }>('POST', `servers/${made.server.id}/host-key/scan`);
-	await ask('POST', `servers/${made.server.id}/connect`, { fingerprint: key.fingerprint });
-}
 
 test('files of a server open in an editor here, and every save goes back', async ({ app, tools }) => {
 	const { page } = app;
